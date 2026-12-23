@@ -21,7 +21,7 @@ IRRF por nota e totais, e exportar Excel/PDF / imprimir todos os lotes na mesma 
 ## Frontend (portas: frontend 3000, backend 8001)
 - `/` — workspace: barra de comandos (Novo lote, Carregar exemplo, Exportar Excel/PDF, Imprimir),
   cards de lote com **campo "Data do lote" no cabeçalho** (todas as notas herdam; mudar atualiza a coluna
-  de todas), tabela estilo planilha (Nota e Data | VALOR BRUTO | IRRF | VALOR LÍQUIDO + totais do lote),
+  de todas), tabela estilo planilha (Nº Nota | Data | VALOR BRUTO | IRRF | VALOR LÍQUIDO + totais do lote — número e data em colunas separadas também na impressão, Excel e PDF),
   entrada rápida de nota (nº, valor bruto, IRRF manual opcional — sem campo de data),
   **edição inline de nota** (lápis: nº, valor, IRRF manual; Enter salva), exclusão de nota/lote,
   edição de lote (título/alíquota).

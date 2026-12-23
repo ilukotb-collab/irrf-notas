@@ -80,14 +80,18 @@ async def export_excel() -> StreamingResponse:
     row = 1
     for lote, notas in lotes:
         # Lote title bar (Titulo)
-        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
-        cell = ws.cell(row=row, column=1, value=f"Titulo — {lote.titulo} (alíquota {lote.aliquota:.2f}%)")
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
+        cell = ws.cell(
+            row=row,
+            column=1,
+            value=f"Titulo — {lote.titulo} (alíquota {f'{lote.aliquota:.2f}'.replace('.', ',')}%)",
+        )
         cell.font = Font(bold=True, color="065F46")
         cell.fill = title_fill
         cell.alignment = center
         row += 1
 
-        for col, header in enumerate(["Nota e Data", "VALOR BRUTO", "IRRF", "VALOR LÍQUIDO"], 1):
+        for col, header in enumerate(["Nº Nota", "Data", "VALOR BRUTO", "IRRF", "VALOR LÍQUIDO"], 1):
             c = ws.cell(row=row, column=col, value=header)
             c.font = white_bold
             c.fill = dark
@@ -96,14 +100,23 @@ async def export_excel() -> StreamingResponse:
         row += 1
 
         for nota in notas:
-            ws.cell(row=row, column=1, value=f"{nota.numero} | {_fmt_date(lote.data)}").border = border
-            c = ws.cell(row=row, column=2, value=round(nota.valor_bruto, 2))
+            ws.cell(row=row, column=1, value=nota.numero).border = border
+            ws.cell(row=row, column=1).alignment = Alignment(horizontal="center", vertical="center")
+            date_cell = ws.cell(
+                row=row,
+                column=2,
+                value=datetime.strptime(lote.data, "%Y-%m-%d").date(),
+            )
+            date_cell.number_format = "DD/MM/YYYY"
+            date_cell.border = border
+            date_cell.alignment = Alignment(horizontal="center", vertical="center")
+            c = ws.cell(row=row, column=3, value=round(nota.valor_bruto, 2))
             c.number_format = MONEY_FMT
             c.border = border
-            c = ws.cell(row=row, column=3, value=round(nota.irrf, 2))
+            c = ws.cell(row=row, column=4, value=round(nota.irrf, 2))
             c.number_format = MONEY_FMT
             c.border = border
-            c = ws.cell(row=row, column=4, value=round(nota.valor_liquido, 2))
+            c = ws.cell(row=row, column=5, value=round(nota.valor_liquido, 2))
             c.number_format = MONEY_FMT
             c.border = border
             row += 1
@@ -111,17 +124,17 @@ async def export_excel() -> StreamingResponse:
         total_bruto = sum(n.valor_bruto for n in notas)
         total_irrf = sum(n.irrf for n in notas)
         total_liq = sum(n.valor_liquido for n in notas)
-        labels = ["Totais do lote", round(total_bruto, 2), round(total_irrf, 2), round(total_liq, 2)]
+        labels = ["Totais do lote", "", round(total_bruto, 2), round(total_irrf, 2), round(total_liq, 2)]
         for col, value in enumerate(labels, 1):
             c = ws.cell(row=row, column=col, value=value)
             c.font = Font(bold=True)
             c.fill = totals_fill
             c.border = border
-            if col > 1:
+            if col > 2:
                 c.number_format = MONEY_FMT
         row += 2
 
-    for col, width in zip(range(1, 5), [26, 18, 16, 20]):
+    for col, width in zip(range(1, 6), [14, 14, 18, 16, 20]):
         ws.column_dimensions[get_column_letter(col)].width = width
 
     buf = io.BytesIO()
@@ -164,18 +177,12 @@ async def export_pdf() -> StreamingResponse:
     ]
 
     for lote, notas in lotes:
-        data: list[list] = [
-            [
-                Paragraph("<b>Nota e Data</b>", styles["Normal"]),
-                Paragraph("<b>VALOR BRUTO</b>", styles["Normal"]),
-                Paragraph("<b>IRRF</b>", styles["Normal"]),
-                Paragraph("<b>VALOR LÍQUIDO</b>", styles["Normal"]),
-            ]
-        ]
+        data: list[list] = [["Nº NOTA", "DATA", "VALOR BRUTO", "IRRF", "VALOR LÍQUIDO"]]
         for n in notas:
             data.append(
                 [
-                    f"{n.numero} | {_fmt_date(lote.data)}",
+                    n.numero,
+                    _fmt_date(lote.data),
                     _brl(n.valor_bruto),
                     _brl(n.irrf),
                     _brl(n.valor_liquido),
@@ -187,6 +194,7 @@ async def export_pdf() -> StreamingResponse:
         data.append(
             [
                 "Totais do lote",
+                "",
                 _brl(total_bruto),
                 _brl(total_irrf),
                 _brl(total_liq),
@@ -195,13 +203,13 @@ async def export_pdf() -> StreamingResponse:
 
         story.append(
             Paragraph(
-                f"{lote.titulo} — alíquota IRRF {lote.aliquota:.2f}%".replace(".", ","),
+                f"{lote.titulo} — alíquota IRRF {f'{lote.aliquota:.2f}'.replace('.', ',')}%",
                 h2,
             )
         )
         table = Table(
             data,
-            colWidths=[62 * mm, 40 * mm, 32 * mm, 36 * mm],
+            colWidths=[30 * mm, 30 * mm, 40 * mm, 32 * mm, 38 * mm],
             repeatRows=1,
         )
         table.setStyle(
@@ -213,8 +221,10 @@ async def export_pdf() -> StreamingResponse:
                     ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                     ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
                     ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F1F5F9")),
-                    ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
-                    ("ALIGN", (0, 0), (0, -1), "LEFT"),
+                    ("SPAN", (0, -1), (1, -1)),
+                    ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
+                    ("ALIGN", (0, 0), (1, -2), "CENTER"),
+                    ("ALIGN", (0, -1), (0, -1), "LEFT"),
                     ("FONTSIZE", (0, 0), (-1, -1), 8),
                     ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
                     ("TOPPADDING", (0, 0), (-1, -1), 3),

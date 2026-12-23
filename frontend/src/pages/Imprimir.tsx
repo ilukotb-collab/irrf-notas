@@ -77,7 +77,10 @@ export default function Imprimir() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="border border-black bg-black text-center text-white">
-                        Nota e Data
+                        Nº Nota
+                      </TableHead>
+                      <TableHead className="border border-black bg-black text-center text-white">
+                        Data
                       </TableHead>
                       <TableHead className="border border-black bg-black text-center text-white">
                         VALOR BRUTO
@@ -93,8 +96,11 @@ export default function Imprimir() {
                   <TableBody>
                     {lote.notas.map((nota) => (
                       <tr key={nota.id} className="border-b border-[#333333]">
-                        <TableCell className="border border-[#333333] py-1.5 font-mono">
-                          {nota.numero} | {fmtDataBR(lote.data)}
+                        <TableCell className="border border-[#333333] py-1.5 text-center font-mono">
+                          {nota.numero}
+                        </TableCell>
+                        <TableCell className="border border-[#333333] py-1.5 text-center font-mono">
+                          {fmtDataBR(lote.data)}
                         </TableCell>
                         <TableCell className="border border-[#333333] py-1.5 text-right font-mono tabular-nums">
                           {fmtBRL(nota.valor_bruto)}
@@ -108,7 +114,7 @@ export default function Imprimir() {
                       </tr>
                     ))}
                     <tr className="bg-[#F1F5F9] font-bold">
-                      <TableCell className="border border-black py-1.5">
+                      <TableCell colSpan={2} className="border border-black py-1.5">
                         Totais do lote
                       </TableCell>
                       <TableCell className="border border-black py-1.5 text-right font-mono tabular-nums">

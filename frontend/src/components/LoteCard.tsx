@@ -312,8 +312,11 @@ export default function LoteCard({ lote, onEdit }: Props) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-[26%] bg-[#0F172A] text-[#F8FAFC]">
-                Nota e Data
+              <TableHead className="w-[14%] bg-[#0F172A] text-center text-[#F8FAFC]">
+                Nº Nota
+              </TableHead>
+              <TableHead className="w-[14%] bg-[#0F172A] text-center text-[#F8FAFC]">
+                Data
               </TableHead>
               <TableHead className="bg-[#0F172A] text-right text-[#F8FAFC]">
                 VALOR BRUTO
@@ -329,7 +332,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
             {lote.notas.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={5}
+                  colSpan={6}
                   className="py-8 text-center text-sm text-[#94A3B8]"
                   data-testid={`lote-empty-${lote.id}`}
                 >
@@ -344,18 +347,18 @@ export default function LoteCard({ lote, onEdit }: Props) {
                     className="border-b border-[#E2E8F0] bg-[#ECFDF5]"
                     data-testid={`nota-edit-row-${nota.id}`}
                   >
-                    <TableCell className="py-2 pl-3">
+                    <TableCell className="py-2 text-center">
                       <Input
                         value={edit.numero}
                         onChange={(e) => setEdit({ ...edit, numero: e.target.value })}
                         onKeyDown={(e) => e.key === "Enter" && submitEdit(nota.id)}
-                        className="h-7 w-24 bg-white font-mono"
+                        className="mx-auto h-7 w-24 bg-white text-center font-mono"
                         aria-label="Número da nota"
                         data-testid={`edit-numero-${nota.id}`}
                       />
-                      <span className="ml-2 font-mono text-sm text-[#475569]">
-                        {fmtDataBR(lote.data)}
-                      </span>
+                    </TableCell>
+                    <TableCell className="py-2 text-center font-mono text-sm text-[#475569]">
+                      {fmtDataBR(lote.data)}
                     </TableCell>
                     <TableCell className="py-2 text-right">
                       <Input
@@ -418,9 +421,17 @@ export default function LoteCard({ lote, onEdit }: Props) {
                     className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC]"
                     data-testid={`nota-row-${nota.id}`}
                   >
-                    <TableCell className="py-2 pl-3 font-mono text-sm">
-                      {nota.numero}{" "}
-                      <span className="text-[#94A3B8]">| {fmtDataBR(lote.data)}</span>
+                    <TableCell
+                      className="py-2 text-center font-mono text-sm"
+                      data-testid={`nota-numero-${nota.id}`}
+                    >
+                      {nota.numero}
+                    </TableCell>
+                    <TableCell
+                      className="py-2 text-center font-mono text-sm text-[#475569]"
+                      data-testid={`nota-data-${nota.id}`}
+                    >
+                      {fmtDataBR(lote.data)}
                     </TableCell>
                     <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
                       {fmtBRL(nota.valor_bruto)}
@@ -467,7 +478,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
             )}
             {/* Totals footer (por lote) */}
             <TableRow className="bg-[#F1F5F9] font-semibold hover:bg-[#F1F5F9]">
-              <TableCell className="py-2.5 pl-3 text-sm text-[#334155]">
+              <TableCell colSpan={2} className="py-2.5 pl-3 text-sm text-[#334155]">
                 Totais do lote ({totais.qtdNotas} {totais.qtdNotas === 1 ? "nota" : "notas"})
               </TableCell>
               <TableCell
