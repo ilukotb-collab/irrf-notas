@@ -22,6 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import TotaisNotas from "@/components/TotaisNotas";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -170,6 +171,18 @@ export default function LoteCard({ lote, onEdit }: Props) {
 
   const totais = totaisDe(lote.notas);
 
+  // Live preview of the note being typed (same formula as the backend's compute_irrf).
+  const previewValor = parseBRL(valorStr);
+  const previewManual = irrfStr.trim() ? parseBRL(irrfStr) : null;
+  const preview =
+    previewValor !== null && previewValor > 0 && (!irrfStr.trim() || previewManual !== null)
+      ? (() => {
+          const irrf =
+            previewManual ?? Math.round(previewValor * lote.aliquota) / 100;
+          return { bruto: previewValor, irrf, liquido: Math.round((previewValor - irrf) * 100) / 100 };
+        })()
+      : null;
+
   return (
     <section
       className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-sm print-block"
@@ -242,6 +255,44 @@ export default function LoteCard({ lote, onEdit }: Props) {
         </DropdownMenu>
       </div>
 
+      {/* Prévia dos totais do lote — visible without scrolling to the bottom */}
+      <div
+        className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-[#E2E8F0] bg-white px-4 py-2.5"
+        data-testid={`totais-preview-${lote.id}`}
+      >
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+          Prévia dos totais · {totais.qtdNotas} {totais.qtdNotas === 1 ? "nota" : "notas"}
+        </span>
+        <span className="text-sm">
+          <span className="text-[#475569]">Bruto </span>
+          <strong className="font-mono" data-testid={`preview-bruto-${lote.id}`}>
+            {fmtBRL(totais.bruto)}
+          </strong>
+        </span>
+        <span className="text-sm">
+          <span className="text-[#475569]">IRRF </span>
+          <strong className="font-mono text-[#047857]" data-testid={`preview-irrf-${lote.id}`}>
+            {fmtBRL(totais.irrf)}
+          </strong>
+        </span>
+        <span className="text-sm">
+          <span className="text-[#475569]">Líquido </span>
+          <strong className="font-mono" data-testid={`preview-liquido-${lote.id}`}>
+            {fmtBRL(totais.liquido)}
+          </strong>
+        </span>
+        {preview && (
+          <span
+            className="rounded-md bg-[#FEF3C7] px-2 py-0.5 text-xs text-[#92400E]"
+            data-testid={`preview-com-nota-${lote.id}`}
+          >
+            Com a nota em digitação: bruto {fmtBRL(totais.bruto + preview.bruto)} · IRRF{" "}
+            {fmtBRL(totais.irrf + preview.irrf)} · líquido{" "}
+            {fmtBRL(totais.liquido + preview.liquido)}
+          </span>
+        )}
+      </div>
+
       {/* Quick add row — notes inherit the lote date automatically */}
       <div className="flex flex-wrap items-end gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
         <div className="flex w-28 flex-col gap-1">
@@ -305,6 +356,14 @@ export default function LoteCard({ lote, onEdit }: Props) {
         >
           <Plus className="size-4" /> Adicionar nota
         </Button>
+        {preview && (
+          <p
+            className="pb-1.5 font-mono text-xs text-[#475569]"
+            data-testid={`nota-preview-${lote.id}`}
+          >
+            Prévia desta nota: IRRF {fmtBRL(preview.irrf)} · Líquido {fmtBRL(preview.liquido)}
+          </p>
+        )}
       </div>
 
       {/* Spreadsheet table */}
@@ -476,33 +535,11 @@ export default function LoteCard({ lote, onEdit }: Props) {
                 )
               )
             )}
-            {/* Totals footer (por lote) */}
-            <TableRow className="bg-[#F1F5F9] font-semibold hover:bg-[#F1F5F9]">
-              <TableCell colSpan={2} className="py-2.5 pl-3 text-sm text-[#334155]">
-                Totais do lote ({totais.qtdNotas} {totais.qtdNotas === 1 ? "nota" : "notas"})
-              </TableCell>
-              <TableCell
-                className="py-2.5 text-right font-mono text-sm tabular-nums"
-                data-testid={`total-bruto-${lote.id}`}
-              >
-                {fmtBRL(totais.bruto)}
-              </TableCell>
-              <TableCell
-                className="py-2.5 text-right font-mono text-sm tabular-nums"
-                data-testid={`total-irrf-${lote.id}`}
-              >
-                {fmtBRL(totais.irrf)}
-              </TableCell>
-              <TableCell
-                className="py-2.5 text-right font-mono text-sm tabular-nums"
-                data-testid={`total-liquido-${lote.id}`}
-              >
-                {fmtBRL(totais.liquido)}
-              </TableCell>
-              <TableCell />
-            </TableRow>
           </TableBody>
         </Table>
+        <div className="mt-5">
+          <TotaisNotas totais={totais} loteId={lote.id} />
+        </div>
       </div>
     </section>
   );

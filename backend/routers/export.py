@@ -121,20 +121,42 @@ async def export_excel() -> StreamingResponse:
             c.border = border
             row += 1
 
-        total_bruto = sum(n.valor_bruto for n in notas)
-        total_irrf = sum(n.irrf for n in notas)
-        total_liq = sum(n.valor_liquido for n in notas)
-        labels = ["Totais do lote", "", round(total_bruto, 2), round(total_irrf, 2), round(total_liq, 2)]
-        for col, value in enumerate(labels, 1):
-            c = ws.cell(row=row, column=col, value=value)
-            c.font = Font(bold=True)
-            c.fill = totals_fill
-            c.border = border
-            if col > 2:
-                c.number_format = MONEY_FMT
-        row += 2
+        total_bruto = round(sum(n.valor_bruto for n in notas), 2)
+        total_irrf = round(sum(n.irrf for n in notas), 2)
+        total_liq = round(sum(n.valor_liquido for n in notas), 2)
 
-    for col, width in zip(range(1, 6), [14, 14, 18, 16, 20]):
+        # Separate "Valores Totais das Notas" block, one blank row below the notes table
+        row += 1
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
+        c = ws.cell(row=row, column=1, value="VALORES TOTAIS DAS NOTAS")
+        c.font = white_bold
+        c.fill = dark
+        c.alignment = center
+        row += 1
+        ws.merge_cells(start_row=row, start_column=1, end_row=row + 1, end_column=2)
+        qtd = len(notas)
+        c = ws.cell(row=row, column=1, value=f"{qtd} {'nota' if qtd == 1 else 'notas'}")
+        c.font = Font(bold=True)
+        c.fill = totals_fill
+        c.alignment = center
+        for col, label in zip(range(3, 6), ["Valor Bruto Total", "Valor do IRRF Total", "Valor Líquido Total"]):
+            c = ws.cell(row=row, column=col, value=label)
+            c.font = Font(bold=True, color="334155")
+            c.fill = totals_fill
+            c.alignment = center
+            c.border = border
+        row += 1
+        for col, value in zip(range(3, 6), [total_bruto, total_irrf, total_liq]):
+            c = ws.cell(row=row, column=col, value=value)
+            c.font = Font(bold=True, size=12)
+            c.number_format = MONEY_FMT
+            c.border = border
+        for r in (row - 1, row):
+            for col in (1, 2):
+                ws.cell(row=r, column=col).border = border
+        row += 3
+
+    for col, width in zip(range(1, 6), [14, 14, 20, 20, 22]):
         ws.column_dimensions[get_column_letter(col)].width = width
 
     buf = io.BytesIO()
@@ -188,18 +210,9 @@ async def export_pdf() -> StreamingResponse:
                     _brl(n.valor_liquido),
                 ]
             )
-        total_bruto = sum(n.valor_bruto for n in notas)
-        total_irrf = sum(n.irrf for n in notas)
-        total_liq = sum(n.valor_liquido for n in notas)
-        data.append(
-            [
-                "Totais do lote",
-                "",
-                _brl(total_bruto),
-                _brl(total_irrf),
-                _brl(total_liq),
-            ]
-        )
+        total_bruto = round(sum(n.valor_bruto for n in notas), 2)
+        total_irrf = round(sum(n.irrf for n in notas), 2)
+        total_liq = round(sum(n.valor_liquido for n in notas), 2)
 
         story.append(
             Paragraph(
@@ -217,14 +230,10 @@ async def export_pdf() -> StreamingResponse:
                 [
                     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
                     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("FONTNAME", (0, 1), (-1, -2), "Helvetica"),
+                    ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
                     ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-                    ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F1F5F9")),
-                    ("SPAN", (0, -1), (1, -1)),
                     ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
-                    ("ALIGN", (0, 0), (1, -2), "CENTER"),
-                    ("ALIGN", (0, -1), (0, -1), "LEFT"),
+                    ("ALIGN", (0, 0), (1, -1), "CENTER"),
                     ("FONTSIZE", (0, 0), (-1, -1), 8),
                     ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
                     ("TOPPADDING", (0, 0), (-1, -1), 3),
@@ -233,7 +242,39 @@ async def export_pdf() -> StreamingResponse:
             )
         )
         story.append(table)
+
+        # Separate "Valores Totais das Notas" block
+        qtd = len(notas)
+        totais = Table(
+            [
+                [f"VALORES TOTAIS DAS NOTAS  ·  {qtd} {'nota' if qtd == 1 else 'notas'}", "", ""],
+                ["Valor Bruto Total", "Valor do IRRF Total", "Valor Líquido Total"],
+                [_brl(total_bruto), _brl(total_irrf), _brl(total_liq)],
+            ],
+            colWidths=[170 * mm / 3] * 3,
+        )
+        totais.setStyle(
+            TableStyle(
+                [
+                    ("SPAN", (0, 0), (-1, 0)),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F1F5F9")),
+                    ("TEXTCOLOR", (0, 1), (-1, 1), colors.HexColor("#334155")),
+                    ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, 1), 8),
+                    ("FONTSIZE", (0, 2), (-1, 2), 11),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("BOX", (0, 0), (-1, -1), 1.2, colors.HexColor("#0F172A")),
+                    ("INNERGRID", (0, 1), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
         story.append(Spacer(1, 4 * mm))
+        story.append(totais)
+        story.append(Spacer(1, 8 * mm))
 
     doc.build(story)
     buf.seek(0)

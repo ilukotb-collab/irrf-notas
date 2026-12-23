@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import LoteCard from "@/components/LoteCard";
 import LoteDialog from "@/components/LoteDialog";
+import ReadingPrefsMenu from "@/components/ReadingPrefsMenu";
 
 export default function Home() {
   const queryClient = useQueryClient();
@@ -65,6 +66,7 @@ export default function Home() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <ReadingPrefsMenu />
             {vazio && (
               <Button
                 variant="outline"

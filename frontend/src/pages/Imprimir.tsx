@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { apiGet } from "@/lib/api";
 import { fmtBRL, fmtDataBR, fmtPct, totaisDe, type LoteComNotas } from "@/lib/fiscal";
 import { buttonVariants } from "@/components/ui/button";
+import TotaisNotas from "@/components/TotaisNotas";
 import {
   Table,
   TableBody,
@@ -113,22 +114,9 @@ export default function Imprimir() {
                         </TableCell>
                       </tr>
                     ))}
-                    <tr className="bg-[#F1F5F9] font-bold">
-                      <TableCell colSpan={2} className="border border-black py-1.5">
-                        Totais do lote
-                      </TableCell>
-                      <TableCell className="border border-black py-1.5 text-right font-mono tabular-nums">
-                        {fmtBRL(t.bruto)}
-                      </TableCell>
-                      <TableCell className="border border-black py-1.5 text-right font-mono tabular-nums">
-                        {fmtBRL(t.irrf)}
-                      </TableCell>
-                      <TableCell className="border border-black py-1.5 text-right font-mono tabular-nums">
-                        {fmtBRL(t.liquido)}
-                      </TableCell>
-                    </tr>
                   </TableBody>
                 </Table>
+                <TotaisNotas totais={t} loteId={lote.id} variant="print" />
               </section>
             );
           })}

@@ -29,3 +29,12 @@ IRRF por nota e totais, e exportar Excel/PDF / imprimir todos os lotes na mesma 
   e totais por lote, botão window.print().
 - Sem credenciais — app sem autenticação.
 - Dados de exemplo: lote "Exemplo — Prestação de Serviços" (0,24%) pode ser carregado pelo botão.
+
+## Leitura, prévia e totais (iteração 4)
+- Botão "Leitura" (header): fonte Padrão (Plus Jakarta/Outfit/JetBrains Mono) | Alta legibilidade (IBM Plex Sans) |
+  Clássica (Inter) | Serifada (Lora) + tamanho Normal/Grande (112,5%)/Extra (125%). Salvo em localStorage
+  `notas-reading-prefs`, aplicado como `data-font`/`data-size` no <html> (main.tsx aplica antes do render) — vale p/ /impressao.
+- Cada lote tem "Prévia dos totais" logo abaixo do cabeçalho (bruto/IRRF/líquido) + prévia da nota em digitação
+  (IRRF/líquido da nota e totais "com a nota em digitação").
+- Totais do lote ficam num bloco separado "Valores Totais das Notas" (Valor Bruto Total | Valor do IRRF Total |
+  Valor Líquido Total + qtd de notas) abaixo da tabela — na tela, impressão, Excel e PDF.
