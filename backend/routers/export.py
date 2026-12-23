@@ -13,38 +13,15 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from pymongo import ASCENDING
-
-from lib.db import db
-from models.fiscal import Lote, Nota, NotaOut, compute_irrf
+from routers.fiscal import collect_lotes
 
 router = APIRouter()
 
 MONEY_FMT = '"R$" #,##0.00'
 
 
-async def _collect_lotes() -> list[tuple[Lote, list[NotaOut]]]:
-    lotes_docs = await db.lotes.find().sort("criado_em", ASCENDING).to_list(500)
-    out: list[tuple[Lote, list[NotaOut]]] = []
-    for doc in lotes_docs:
-        lote = Lote(**doc)
-        notas_docs = (
-            await db.notas.find({"lote_id": lote.id}).sort("criado_em", ASCENDING).to_list(5000)
-        )
-        notas = []
-        for nd in notas_docs:
-            nota = Nota(**{k: v for k, v in nd.items() if k in Nota.model_fields})
-            irrf = compute_irrf(nota.valor_bruto, lote.aliquota, nota.irrf_manual)
-            notas.append(
-                NotaOut(
-                    **nota.model_dump(),
-                    aliquota=lote.aliquota,
-                    irrf=irrf,
-                    valor_liquido=round(nota.valor_bruto - irrf, 2),
-                )
-            )
-        out.append((lote, notas))
-    return out
+async def _collect_lotes():
+    return [(lote, lote.notas) for lote in await collect_lotes()]
 
 
 def _brl(value: float) -> str:
@@ -105,7 +82,7 @@ async def export_excel() -> StreamingResponse:
             date_cell = ws.cell(
                 row=row,
                 column=2,
-                value=datetime.strptime(lote.data, "%Y-%m-%d").date(),
+                value=datetime.strptime(nota.data, "%Y-%m-%d").date(),
             )
             date_cell.number_format = "DD/MM/YYYY"
             date_cell.border = border
@@ -204,7 +181,7 @@ async def export_pdf() -> StreamingResponse:
             data.append(
                 [
                     n.numero,
-                    _fmt_date(lote.data),
+                    _fmt_date(n.data),
                     _brl(n.valor_bruto),
                     _brl(n.irrf),
                     _brl(n.valor_liquido),

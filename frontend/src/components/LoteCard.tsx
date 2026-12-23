@@ -16,11 +16,13 @@ import {
   fmtDataBR,
   fmtPct,
   parseBRL,
+  proximoNumero,
   totaisDe,
   type LoteComNotas,
 } from "@/lib/fiscal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import TotaisNotas from "@/components/TotaisNotas";
 import {
@@ -45,26 +47,40 @@ interface Props {
 
 interface EditState {
   numero: string;
+  data: string;
   valorStr: string;
   irrfStr: string;
+}
+
+interface NovaNota {
+  numero: string;
+  data: string;
+  valor_bruto: number;
+  irrf_manual: number | null;
 }
 
 export default function LoteCard({ lote, onEdit }: Props) {
   const queryClient = useQueryClient();
   const [numero, setNumero] = useState("");
+  const [data, setData] = useState(lote.data);
   const [valorStr, setValorStr] = useState("");
   const [irrfStr, setIrrfStr] = useState("");
+  // Both unchecked by default (user's choice)
+  const [herdarData, setHerdarData] = useState(false);
+  const [sequencia, setSequencia] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [edit, setEdit] = useState<EditState>({ numero: "", valorStr: "", irrfStr: "" });
+  const [edit, setEdit] = useState<EditState>({ numero: "", data: "", valorStr: "", irrfStr: "" });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["lotes"] });
+  const ultimaNota = lote.notas.at(-1);
 
   const addNota = useMutation({
-    mutationFn: (body: { numero: string; valor_bruto: number; irrf_manual: number | null }) =>
-      apiPost(`/lotes/${lote.id}/notas`, body),
-    onSuccess: () => {
+    mutationFn: (body: NovaNota) => apiPost(`/lotes/${lote.id}/notas`, body),
+    onSuccess: (_saved, sent) => {
       invalidate();
-      setNumero("");
+      // Prefill the next note from the one just added, per the two checkboxes
+      setNumero(sequencia ? (proximoNumero(sent.numero) ?? "") : "");
+      setData(herdarData ? sent.data : lote.data);
       setValorStr("");
       setIrrfStr("");
       toast.success("Nota fiscal adicionada");
@@ -72,13 +88,23 @@ export default function LoteCard({ lote, onEdit }: Props) {
     onError: () => toast.error("Não foi possível adicionar a nota"),
   });
 
+  const toggleHerdarData = (checked: boolean) => {
+    setHerdarData(checked);
+    setData(checked && ultimaNota ? ultimaNota.data : lote.data);
+  };
+
+  const toggleSequencia = (checked: boolean) => {
+    setSequencia(checked);
+    if (checked && ultimaNota && !numero.trim()) setNumero(proximoNumero(ultimaNota.numero) ?? "");
+  };
+
   const updateNota = useMutation({
     mutationFn: ({
       notaId,
       body,
     }: {
       notaId: string;
-      body: { numero?: string; valor_bruto?: number; irrf_manual?: number | null };
+      body: { numero?: string; data?: string; valor_bruto?: number; irrf_manual?: number | null };
     }) => apiPatch(`/notas/${notaId}`, body),
     onSuccess: () => {
       invalidate();
@@ -90,11 +116,12 @@ export default function LoteCard({ lote, onEdit }: Props) {
 
   const updateLote = useMutation({
     mutationFn: (body: { data: string }) => apiPatch(`/lotes/${lote.id}`, body),
-    onSuccess: () => {
+    onSuccess: (_saved, sent) => {
       invalidate();
-      toast.success("Data do lote atualizada — todas as notas herdam a nova data");
+      if (!herdarData) setData(sent.data);
+      toast.success("Data aplicada a todas as notas do lote");
     },
-    onError: () => toast.error("Não foi possível atualizar a data do lote"),
+    onError: () => toast.error("Não foi possível aplicar a data"),
   });
 
   const deleteNota = useMutation({
@@ -130,8 +157,13 @@ export default function LoteCard({ lote, onEdit }: Props) {
       toast.error("Valor de IRRF manual inválido");
       return;
     }
+    if (!data) {
+      toast.error("Informe a data da nota");
+      return;
+    }
     addNota.mutate({
       numero: numero.trim(),
+      data,
       valor_bruto: valor,
       irrf_manual: irrfManual,
     });
@@ -143,6 +175,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
     setEditingId(notaId);
     setEdit({
       numero: nota.numero,
+      data: nota.data,
       valorStr: nota.valor_bruto.toFixed(2).replace(".", ","),
       irrfStr: nota.irrf_manual === null ? "" : nota.irrf_manual.toFixed(2).replace(".", ","),
     });
@@ -163,9 +196,18 @@ export default function LoteCard({ lote, onEdit }: Props) {
       toast.error("Valor de IRRF manual inválido");
       return;
     }
+    if (!edit.data) {
+      toast.error("Informe a data da nota");
+      return;
+    }
     updateNota.mutate({
       notaId,
-      body: { numero: edit.numero.trim(), valor_bruto: valor, irrf_manual: irrfManual },
+      body: {
+        numero: edit.numero.trim(),
+        data: edit.data,
+        valor_bruto: valor,
+        irrf_manual: irrfManual,
+      },
     });
   };
 
@@ -206,7 +248,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
             htmlFor={`lote-data-${lote.id}`}
             className="text-[11px] font-semibold uppercase tracking-wider text-[#047857]"
           >
-            Data do lote
+            Aplicar data a todas as notas
           </label>
           <Input
             id={`lote-data-${lote.id}`}
@@ -214,7 +256,8 @@ export default function LoteCard({ lote, onEdit }: Props) {
             type="date"
             value={lote.data}
             onChange={(e) => e.target.value && updateLote.mutate({ data: e.target.value })}
-            className="h-8 w-40 bg-white font-mono"
+            className="h-8 w-44 bg-white font-mono"
+            title="Muda a data de todas as notas deste lote"
           />
         </div>
         <Badge
@@ -293,7 +336,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
         )}
       </div>
 
-      {/* Quick add row — notes inherit the lote date automatically */}
+      {/* Quick add row */}
       <div className="flex flex-wrap items-end gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
         <div className="flex w-28 flex-col gap-1">
           <label
@@ -309,6 +352,23 @@ export default function LoteCard({ lote, onEdit }: Props) {
             onChange={(e) => setNumero(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submitNota()}
             placeholder="3125"
+            className="h-8 bg-white font-mono"
+          />
+        </div>
+        <div className="flex w-40 flex-col gap-1">
+          <label
+            htmlFor={`nota-data-${lote.id}`}
+            className="text-xs font-medium text-[#475569]"
+          >
+            Data da nota
+          </label>
+          <Input
+            id={`nota-data-${lote.id}`}
+            data-testid={`input-data-nota-${lote.id}`}
+            type="date"
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && submitNota()}
             className="h-8 bg-white font-mono"
           />
         </div>
@@ -364,6 +424,24 @@ export default function LoteCard({ lote, onEdit }: Props) {
             Prévia desta nota: IRRF {fmtBRL(preview.irrf)} · Líquido {fmtBRL(preview.liquido)}
           </p>
         )}
+        <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 pt-1">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-[#334155]">
+            <Checkbox
+              checked={herdarData}
+              onCheckedChange={(checked) => toggleHerdarData(checked)}
+              data-testid={`checkbox-herdar-data-${lote.id}`}
+            />
+            Herdar a data da última nota
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-[#334155]">
+            <Checkbox
+              checked={sequencia}
+              onCheckedChange={(checked) => toggleSequencia(checked)}
+              data-testid={`checkbox-sequencia-${lote.id}`}
+            />
+            Sequência de nota (próximo número automático)
+          </label>
+        </div>
       </div>
 
       {/* Spreadsheet table */}
@@ -416,8 +494,16 @@ export default function LoteCard({ lote, onEdit }: Props) {
                         data-testid={`edit-numero-${nota.id}`}
                       />
                     </TableCell>
-                    <TableCell className="py-2 text-center font-mono text-sm text-[#475569]">
-                      {fmtDataBR(lote.data)}
+                    <TableCell className="py-2 text-center">
+                      <Input
+                        type="date"
+                        value={edit.data}
+                        onChange={(e) => setEdit({ ...edit, data: e.target.value })}
+                        onKeyDown={(e) => e.key === "Enter" && submitEdit(nota.id)}
+                        className="mx-auto h-7 w-36 bg-white font-mono"
+                        aria-label="Data da nota"
+                        data-testid={`edit-data-${nota.id}`}
+                      />
                     </TableCell>
                     <TableCell className="py-2 text-right">
                       <Input
@@ -490,7 +576,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
                       className="py-2 text-center font-mono text-sm text-[#475569]"
                       data-testid={`nota-data-${nota.id}`}
                     >
-                      {fmtDataBR(lote.data)}
+                      {fmtDataBR(nota.data)}
                     </TableCell>
                     <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
                       {fmtBRL(nota.valor_bruto)}

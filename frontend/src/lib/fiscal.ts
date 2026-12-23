@@ -5,12 +5,14 @@ export interface Nota {
   id: string;
   lote_id: string;
   numero: string;
+  data: string | null; // ISO "YYYY-MM-DD"
   valor_bruto: number;
   irrf_manual: number | null;
   criado_em: string;
 }
 
 export interface NotaOut extends Nota {
+  data: string; // resolved: the note's own date (falls back to the lote date)
   aliquota: number;
   irrf: number;
   valor_liquido: number;
@@ -20,7 +22,7 @@ export interface Lote {
   id: string;
   titulo: string;
   aliquota: number;
-  data: string; // ISO "YYYY-MM-DD" — shared by every note in the lote
+  data: string; // ISO "YYYY-MM-DD" — default for new notes; PATCH applies it to every note
   criado_em: string;
 }
 
@@ -80,4 +82,13 @@ export function parseBRL(input: string): number | null {
 /** Parses a percentage input like "0,24" or "1.5" → number */
 export function parsePct(input: string): number | null {
   return parseBRL(input);
+}
+
+/** Next note number in sequence: "3125" → "3126", "NF-0099" → "NF-0100". Null when there are no digits. */
+export function proximoNumero(numero: string): string | null {
+  const m = numero.match(/^(.*?)(\d+)(\D*)$/);
+  if (!m) return null;
+  const [, prefix, digits, suffix] = m;
+  const next = String(BigInt(digits) + 1n).padStart(digits.length, "0");
+  return `${prefix}${next}${suffix}`;
 }

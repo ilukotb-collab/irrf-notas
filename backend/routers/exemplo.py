@@ -29,7 +29,7 @@ async def criar_lote_exemplo() -> Lote:
     lote = Lote(titulo=EXEMPLO_TITULO, aliquota=EXEMPLO_ALIQUOTA, data=EXEMPLO_DATA)
     await db.lotes.insert_one(lote.model_dump())
     for numero, valor in zip(_EXEMPLO_NOTAS, _EXEMPLO_VALORES):
-        nota = Nota(lote_id=lote.id, numero=numero, valor_bruto=valor)
+        nota = Nota(lote_id=lote.id, numero=numero, data=EXEMPLO_DATA, valor_bruto=valor)
         await db.notas.insert_one(nota.model_dump())
     return lote
 

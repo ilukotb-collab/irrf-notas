@@ -19,12 +19,14 @@ from models.fiscal import (
 router = APIRouter()
 
 
-def _to_nota_out(doc: dict, aliquota: float) -> NotaOut:
-    nota = Nota(**doc)
-    irrf = compute_irrf(nota.valor_bruto, aliquota, nota.irrf_manual)
+def to_nota_out(doc: dict, lote: Lote) -> NotaOut:
+    """Resolve date (own or lote's) and IRRF/líquido for one stored nota."""
+    nota = Nota(**{k: v for k, v in doc.items() if k in Nota.model_fields})
+    irrf = compute_irrf(nota.valor_bruto, lote.aliquota, nota.irrf_manual)
     return NotaOut(
-        **nota.model_dump(),
-        aliquota=aliquota,
+        **nota.model_dump(exclude={"data"}),
+        data=nota.data or lote.data,
+        aliquota=lote.aliquota,
         irrf=irrf,
         valor_liquido=round(nota.valor_bruto - irrf, 2),
     )
@@ -37,8 +39,7 @@ async def _get_lote_or_404(lote_id: str) -> Lote:
     return Lote(**doc)
 
 
-@router.get("/lotes", response_model=list[LoteComNotas])
-async def list_lotes() -> list[LoteComNotas]:
+async def collect_lotes() -> list[LoteComNotas]:
     lotes = await db.lotes.find().sort("criado_em", ASCENDING).to_list(500)
     out: list[LoteComNotas] = []
     for doc in lotes:
@@ -46,9 +47,14 @@ async def list_lotes() -> list[LoteComNotas]:
         notas_docs = (
             await db.notas.find({"lote_id": lote.id}).sort("criado_em", ASCENDING).to_list(5000)
         )
-        notas = [_to_nota_out(d, lote.aliquota) for d in notas_docs]
+        notas = [to_nota_out(d, lote) for d in notas_docs]
         out.append(LoteComNotas(**lote.model_dump(), notas=notas))
     return out
+
+
+@router.get("/lotes", response_model=list[LoteComNotas])
+async def list_lotes() -> list[LoteComNotas]:
+    return await collect_lotes()
 
 
 @router.post("/lotes", response_model=Lote, status_code=201)
@@ -65,6 +71,9 @@ async def update_lote(lote_id: str, input: LoteUpdate) -> Lote:
     if not updates:
         raise HTTPException(status_code=422, detail="Nada para atualizar")
     await db.lotes.update_one({"id": lote_id}, {"$set": updates})
+    if "data" in updates:
+        # "Aplicar data a todas as notas": the lote date overwrites every note's date
+        await db.notas.update_many({"lote_id": lote_id}, {"$set": {"data": updates["data"]}})
     doc = await db.lotes.find_one({"id": lote_id})
     return Lote(**doc)
 
@@ -79,15 +88,11 @@ async def delete_lote(lote_id: str) -> None:
 @router.post("/lotes/{lote_id}/notas", response_model=NotaOut, status_code=201)
 async def create_nota(lote_id: str, input: NotaCreate) -> NotaOut:
     lote = await _get_lote_or_404(lote_id)
-    nota = Nota(lote_id=lote.id, **input.model_dump())
+    payload = input.model_dump()
+    payload["data"] = payload["data"] or lote.data
+    nota = Nota(lote_id=lote.id, **payload)
     await db.notas.insert_one(nota.model_dump())
-    irrf = compute_irrf(nota.valor_bruto, lote.aliquota, nota.irrf_manual)
-    return NotaOut(
-        **nota.model_dump(),
-        aliquota=lote.aliquota,
-        irrf=irrf,
-        valor_liquido=round(nota.valor_bruto - irrf, 2),
-    )
+    return to_nota_out(nota.model_dump(), lote)
 
 
 @router.patch("/notas/{nota_id}", response_model=NotaOut)
@@ -96,11 +101,13 @@ async def update_nota(nota_id: str, input: NotaUpdate) -> NotaOut:
     if not doc:
         raise HTTPException(status_code=404, detail="Nota não encontrada")
     updates = input.model_dump(exclude_unset=True)
+    # numero/data/valor can't be cleared; irrf_manual=None means "back to automatic"
+    updates = {k: v for k, v in updates.items() if v is not None or k == "irrf_manual"}
     if updates:
         await db.notas.update_one({"id": nota_id}, {"$set": updates})
     updated = await db.notas.find_one({"id": nota_id})
     lote = await _get_lote_or_404(updated["lote_id"])
-    return _to_nota_out(updated, lote.aliquota)
+    return to_nota_out(updated, lote)
 
 
 @router.delete("/notas/{nota_id}", status_code=204)

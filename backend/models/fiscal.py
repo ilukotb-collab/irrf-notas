@@ -19,12 +19,14 @@ def _now_utc() -> datetime:
 
 class NotaCreate(BaseModel):
     numero: str
+    data: Optional[str] = None  # ISO "YYYY-MM-DD"; None → lote date
     valor_bruto: float = Field(ge=0)
     irrf_manual: Optional[float] = Field(default=None, ge=0)
 
 
 class NotaUpdate(BaseModel):
     numero: Optional[str] = None
+    data: Optional[str] = None
     valor_bruto: Optional[float] = Field(default=None, ge=0)
     irrf_manual: Optional[float] = Field(default=None, ge=0)
 
@@ -33,14 +35,16 @@ class Nota(BaseModel):
     id: str = Field(default_factory=_uuid)
     lote_id: str
     numero: str
+    data: Optional[str] = None
     valor_bruto: float
     irrf_manual: Optional[float] = None
     criado_em: datetime = Field(default_factory=_now_utc)
 
 
 class NotaOut(Nota):
-    """Nota enriched with the resolved aliquota and computed tax values."""
+    """Nota enriched with the resolved date, aliquota and computed tax values."""
 
+    data: str  # always resolved (falls back to the lote date)
     aliquota: float
     irrf: float
     valor_liquido: float

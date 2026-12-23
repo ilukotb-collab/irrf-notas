@@ -38,3 +38,14 @@ IRRF por nota e totais, e exportar Excel/PDF / imprimir todos os lotes na mesma 
   (IRRF/líquido da nota e totais "com a nota em digitação").
 - Totais do lote ficam num bloco separado "Valores Totais das Notas" (Valor Bruto Total | Valor do IRRF Total |
   Valor Líquido Total + qtd de notas) abaixo da tabela — na tela, impressão, Excel e PDF.
+
+## Data por nota, caixinhas e alto contraste (iteração 5) — SUPERSEDES "data herdada do lote"
+- `notas.data` (ISO) voltou: cada nota tem sua data; NotaOut.data sempre resolvida (fallback = lote.data se nula).
+  POST nota aceita `data` opcional (default = lote.data). PATCH /notas/{id} aceita `data`.
+- `lotes.data` agora = "Aplicar data a todas as notas": PATCH /lotes/{id} {data} sobrescreve a data de TODAS as notas do lote
+  e serve de data inicial do campo "Data da nota" no cadastro.
+- Cadastro rápido: Nº, Data da nota, Valor bruto, IRRF manual + 2 checkboxes (desmarcadas por padrão, estado local por lote):
+  "Herdar a data da última nota" (após adicionar, data = da nota recém-adicionada; ao marcar, puxa a data da última nota do lote)
+  e "Sequência de nota" (após adicionar, nº = próximo; "3125"→"3126", preserva zeros/prefixo; ao marcar com campo vazio, puxa próximo da última).
+- Edição inline da nota inclui a data.
+- Menu Leitura ganhou "Contraste: Normal | Alto contraste" (`data-contrast="alto"` no <html>, CSS em index.css).

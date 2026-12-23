@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Type } from "lucide-react";
 import {
+  CONTRAST_OPTIONS,
   FONT_OPTIONS,
   SIZE_OPTIONS,
   loadReadingPrefs,
   saveReadingPrefs,
+  type ContrastChoice,
   type FontChoice,
   type ReadingPrefs,
   type SizeChoice,
@@ -36,7 +38,7 @@ export default function ReadingPrefsMenu() {
           <Button
             variant="outline"
             size="sm"
-            aria-label="Opções de leitura: fonte e tamanho"
+            aria-label="Opções de leitura: fonte, tamanho e contraste"
             data-testid="reading-prefs-button"
           />
         }
@@ -77,6 +79,25 @@ export default function ReadingPrefsMenu() {
                 key={o.value}
                 value={o.value}
                 data-testid={`size-option-${o.value}`}
+                closeOnClick={false}
+              >
+                {o.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Contraste</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={prefs.contrast}
+            onValueChange={(v) => update({ ...prefs, contrast: v as ContrastChoice })}
+          >
+            {CONTRAST_OPTIONS.map((o) => (
+              <DropdownMenuRadioItem
+                key={o.value}
+                value={o.value}
+                data-testid={`contrast-option-${o.value}`}
                 closeOnClick={false}
               >
                 {o.label}

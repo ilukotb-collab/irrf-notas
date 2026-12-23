@@ -168,6 +168,41 @@ html[data-size="extra"] { font-size: 125%; }
 /* Numbers keep aligned columns whatever the font */
 .font-mono { font-variant-numeric: tabular-nums; }
 
+/* High contrast: pure black on white, black borders, no faded greys.
+   The app's palette is mostly arbitrary-hex utilities, so they are overridden by class match. */
+html[data-contrast="alto"] {
+    --background: #FFFFFF;
+    --foreground: #000000;
+    --muted-foreground: #000000;
+    --border: #000000;
+    --input: #000000;
+    --primary: #00513A;
+    --ring: #000000;
+}
+html[data-contrast="alto"] body { background: #FFFFFF; color: #000000; }
+html[data-contrast="alto"] [class*="bg-[#F8FAFC]"],
+html[data-contrast="alto"] [class*="bg-[#ECFDF5]"],
+html[data-contrast="alto"] [class*="bg-[#F1F5F9]"],
+html[data-contrast="alto"] [class*="bg-white"] { background-color: #FFFFFF !important; }
+html[data-contrast="alto"] [class*="text-[#94A3B8]"],
+html[data-contrast="alto"] [class*="text-[#475569]"],
+html[data-contrast="alto"] [class*="text-[#334155]"],
+html[data-contrast="alto"] [class*="text-[#0F172A]"],
+html[data-contrast="alto"] [class*="text-[#047857]"],
+html[data-contrast="alto"] [class*="text-[#065F46]"],
+html[data-contrast="alto"] [class*="text-muted-foreground"] { color: #000000 !important; }
+/* Dark bars (table header, totals title) stay black with pure white text */
+html[data-contrast="alto"] [class*="bg-[#0F172A]"] { background-color: #000000 !important; }
+html[data-contrast="alto"] [class*="bg-[#0F172A]"],
+html[data-contrast="alto"] [class*="bg-[#0F172A]"] * { color: #FFFFFF !important; }
+html[data-contrast="alto"] [class*="border-[#"],
+html[data-contrast="alto"] [class*="divide-[#"] > * { border-color: #000000 !important; }
+html[data-contrast="alto"] tr { border-color: #000000 !important; }
+html[data-contrast="alto"] [data-slot="checkbox"] { border: 2px solid #000000 !important; }
+html[data-contrast="alto"] input { border: 2px solid #000000 !important; }
+html[data-contrast="alto"] input::placeholder { color: #333333; opacity: 1; }
+html[data-contrast="alto"] :focus-visible { outline: 3px solid #000000 !important; outline-offset: 2px; }
+
 /* Print: hide interactive chrome, avoid breaking a lote table across pages */
 @media print {
   .no-print {

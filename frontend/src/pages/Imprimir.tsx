@@ -71,7 +71,7 @@ export default function Imprimir() {
                 <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">
                   Titulo — {lote.titulo}{" "}
                   <span className="font-normal normal-case">
-                    (data {fmtDataBR(lote.data)} · alíquota IRRF {fmtPct(lote.aliquota)})
+                    (alíquota IRRF {fmtPct(lote.aliquota)})
                   </span>
                 </h2>
                 <Table className="text-xs">
@@ -101,7 +101,7 @@ export default function Imprimir() {
                           {nota.numero}
                         </TableCell>
                         <TableCell className="border border-[#333333] py-1.5 text-center font-mono">
-                          {fmtDataBR(lote.data)}
+                          {fmtDataBR(nota.data)}
                         </TableCell>
                         <TableCell className="border border-[#333333] py-1.5 text-right font-mono tabular-nums">
                           {fmtBRL(nota.valor_bruto)}
