@@ -22,6 +22,11 @@ INDEXES: dict[str, list[IndexModel]] = {
     "lotes": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("criado_em", ASCENDING)], name="criado_em"),
+        IndexModel([("projeto_id", ASCENDING), ("criado_em", ASCENDING)], name="projeto_criado"),
+    ],
+    "projetos": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("criado_em", ASCENDING)], name="criado_em"),
     ],
     "notas": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),

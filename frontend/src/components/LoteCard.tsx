@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { toast } from "sonner";
 import {
   Check,
+  Eraser,
   MoreVertical,
   Pencil,
   Plus,
@@ -25,10 +26,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import TotaisNotas from "@/components/TotaisNotas";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -71,7 +74,12 @@ export default function LoteCard({ lote, onEdit }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [edit, setEdit] = useState<EditState>({ numero: "", data: "", valorStr: "", irrfStr: "" });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["lotes"] });
+  const [confirmar, setConfirmar] = useState<null | "notas" | "lote">(null);
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["lotes"] });
+    queryClient.invalidateQueries({ queryKey: ["projetos"] });
+  };
   const ultimaNota = lote.notas.at(-1);
 
   const addNota = useMutation({
@@ -137,9 +145,21 @@ export default function LoteCard({ lote, onEdit }: Props) {
     mutationFn: () => apiDelete(`/lotes/${lote.id}`),
     onSuccess: () => {
       invalidate();
-      toast.success(`Lote "${lote.titulo}" excluído`);
+      setConfirmar(null);
+      toast.success(`Lote "${lote.titulo}" apagado`);
     },
-    onError: () => toast.error("Não foi possível excluir o lote"),
+    onError: () => toast.error("Não foi possível apagar o lote"),
+  });
+
+  const clearNotas = useMutation({
+    mutationFn: () => apiDelete(`/lotes/${lote.id}/notas`),
+    onSuccess: () => {
+      invalidate();
+      setConfirmar(null);
+      setEditingId(null);
+      toast.success(`Todas as notas de "${lote.titulo}" foram apagadas`);
+    },
+    onError: () => toast.error("Não foi possível apagar as notas"),
   });
 
   const submitNota = () => {
@@ -227,17 +247,18 @@ export default function LoteCard({ lote, onEdit }: Props) {
 
   return (
     <section
-      className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-sm print-block"
+      className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] print-block"
       data-testid="lote-card"
     >
-      {/* Lote header — the "Titulo" bar */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-[#E2E8F0] bg-[#ECFDF5] px-4 py-3">
+      {/* Lote header — company title with an emerald accent rule */}
+      <div className="relative flex flex-wrap items-center gap-3 border-b border-[#E2E8F0] bg-gradient-to-r from-[#ECFDF5] via-white to-white px-5 py-4">
+        <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-[#059669]" />
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#047857]">
-            Titulo
+            Empresa
           </p>
           <h2
-            className="truncate font-heading text-lg font-semibold tracking-tight text-[#0F172A]"
+            className="truncate font-heading text-xl font-semibold tracking-tight text-[#0F172A]"
             data-testid="lote-titulo"
           >
             {lote.titulo}
@@ -286,17 +307,46 @@ export default function LoteCard({ lote, onEdit }: Props) {
             >
               <Pencil className="size-4" /> Editar lote
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
-              onClick={() => deleteLote.mutate()}
-              disabled={deleteLote.isPending}
+              onClick={() => setConfirmar("notas")}
+              disabled={lote.notas.length === 0}
+              data-testid={`lote-clear-notas-button-${lote.id}`}
+            >
+              <Eraser className="size-4" /> Apagar todas as notas
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => setConfirmar("lote")}
               data-testid={`lote-delete-button-${lote.id}`}
             >
-              <Trash2 className="size-4" /> Excluir lote
+              <Trash2 className="size-4" /> Apagar lote
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <ConfirmDialog
+        open={confirmar === "notas"}
+        onOpenChange={(open) => !open && setConfirmar(null)}
+        title={`Apagar todas as notas de "${lote.titulo}"?`}
+        description={`As ${lote.notas.length} notas deste lote serão apagadas. O lote continua, vazio, pronto para novas notas.`}
+        confirmLabel="Apagar notas"
+        onConfirm={() => clearNotas.mutate()}
+        pending={clearNotas.isPending}
+        testId="confirm-apagar-notas"
+      />
+      <ConfirmDialog
+        open={confirmar === "lote"}
+        onOpenChange={(open) => !open && setConfirmar(null)}
+        title={`Apagar o lote "${lote.titulo}"?`}
+        description={`O lote e suas ${lote.notas.length} notas serão apagados. Essa ação não pode ser desfeita.`}
+        confirmLabel="Apagar lote"
+        onConfirm={() => deleteLote.mutate()}
+        pending={deleteLote.isPending}
+        testId="confirm-apagar-lote"
+      />
 
       {/* Prévia dos totais do lote — visible without scrolling to the bottom */}
       <div

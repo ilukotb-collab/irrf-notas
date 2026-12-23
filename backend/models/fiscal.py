@@ -50,7 +50,27 @@ class NotaOut(Nota):
     valor_liquido: float
 
 
+class ProjetoCreate(BaseModel):
+    nome: str = Field(min_length=1, max_length=120)
+
+
+class ProjetoUpdate(BaseModel):
+    nome: str = Field(min_length=1, max_length=120)
+
+
+class Projeto(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    nome: str
+    criado_em: datetime = Field(default_factory=_now_utc)
+
+
+class ProjetoResumo(Projeto):
+    qtd_lotes: int = 0
+    qtd_notas: int = 0
+
+
 class LoteCreate(BaseModel):
+    projeto_id: str
     titulo: str = Field(min_length=1)
     aliquota: float = Field(ge=0, le=100)
     data: str = Field(default_factory=lambda: today_iso())  # ISO "YYYY-MM-DD", shared by all notes
@@ -64,6 +84,7 @@ class LoteUpdate(BaseModel):
 
 class Lote(BaseModel):
     id: str = Field(default_factory=_uuid)
+    projeto_id: str
     titulo: str
     aliquota: float
     data: str = Field(default_factory=lambda: today_iso())

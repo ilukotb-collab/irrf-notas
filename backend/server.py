@@ -23,6 +23,9 @@ from lib.db import client, db, ensure_indexes
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+    from routers.projetos import migrar_lotes_sem_projeto
+
+    await migrar_lotes_sem_projeto()  # lotes from before projects existed → default project
     yield
     app.state.index_task.cancel()  # stop a build still running before its client closes
     with suppress(asyncio.CancelledError):
@@ -67,10 +70,12 @@ async def get_status_checks():
 from routers.fiscal import router as fiscal_router
 from routers.export import router as export_router
 from routers.exemplo import router as exemplo_router
+from routers.projetos import router as projetos_router
 
+api_router.include_router(projetos_router)
+api_router.include_router(exemplo_router)
 api_router.include_router(fiscal_router)
 api_router.include_router(export_router)
-api_router.include_router(exemplo_router)
 
 # Include the router in the main app
 app.include_router(api_router)

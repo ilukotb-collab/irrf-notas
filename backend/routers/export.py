@@ -1,9 +1,10 @@
-"""Excel (.xlsx) and PDF exports — all lotes stacked on one sheet/page."""
+"""Excel (.xlsx) and PDF exports of one projeto — all its lotes stacked on one sheet/document."""
 
 import io
+import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -12,20 +13,28 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from models.fiscal import LoteComNotas
 from routers.fiscal import collect_lotes
+from routers.projetos import get_projeto_or_404
 
 router = APIRouter()
 
 MONEY_FMT = '"R$" #,##0.00'
-
-
-async def _collect_lotes():
-    return [(lote, lote.notas) for lote in await collect_lotes()]
+INK = "0F172A"
+EMERALD = "047857"
+ZEBRA = "F8FAFC"
+TOTALS = "ECFDF5"
+LINE = "CBD5E1"
 
 
 def _brl(value: float) -> str:
     return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _pct(value: float) -> str:
+    return f"{value:.2f}".replace(".", ",") + "%"
 
 
 def _fmt_date(iso: str) -> str:
@@ -35,40 +44,64 @@ def _fmt_date(iso: str) -> str:
         return iso
 
 
+def _totais(lote: LoteComNotas) -> tuple[float, float, float]:
+    return (
+        round(sum(n.valor_bruto for n in lote.notas), 2),
+        round(sum(n.irrf for n in lote.notas), 2),
+        round(sum(n.valor_liquido for n in lote.notas), 2),
+    )
+
+
+def _filename(nome: str, ext: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", nome).strip("-").lower() or "projeto"
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return f"notas-fiscais-{slug}-{stamp}.{ext}"
+
+
 # ---------------------------------------------------------------- Excel
 
 
 @router.get("/export/excel")
-async def export_excel() -> StreamingResponse:
-    lotes = await _collect_lotes()
+async def export_excel(projeto_id: str = Query(...)) -> StreamingResponse:
+    projeto = await get_projeto_or_404(projeto_id)
+    lotes = await collect_lotes(projeto_id)
 
     wb = Workbook()
     ws = wb.active
     ws.title = "Notas Fiscais"
+    ws.sheet_view.showGridLines = False
 
-    dark = PatternFill("solid", fgColor="0F172A")
-    totals_fill = PatternFill("solid", fgColor="F1F5F9")
-    title_fill = PatternFill("solid", fgColor="ECFDF5")
-    white_bold = Font(color="F8FAFC", bold=True)
-    thin = Side(style="thin", color="94A3B8")
+    dark = PatternFill("solid", fgColor=INK)
+    zebra = PatternFill("solid", fgColor=ZEBRA)
+    totals_fill = PatternFill("solid", fgColor=TOTALS)
+    thin = Side(style="thin", color=LINE)
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
     center = Alignment(horizontal="center", vertical="center")
+    white_bold = Font(color="FFFFFF", bold=True)
 
-    row = 1
-    for lote, notas in lotes:
-        # Lote title bar (Titulo)
+    # Letterhead
+    ws.merge_cells("A1:E1")
+    c = ws.cell(row=1, column=1, value="Relatório de Notas Fiscais — IRRF")
+    c.font = Font(bold=True, size=16, color=INK)
+    ws.merge_cells("A2:E2")
+    c = ws.cell(
+        row=2,
+        column=1,
+        value=f"Projeto: {projeto.nome}   ·   Emitido em {datetime.now(timezone.utc).strftime('%d/%m/%Y')}",
+    )
+    c.font = Font(size=10, color="475569")
+    row = 4
+
+    for lote in lotes:
+        bruto, irrf, liquido = _totais(lote)
+
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
-        cell = ws.cell(
-            row=row,
-            column=1,
-            value=f"Titulo — {lote.titulo} (alíquota {f'{lote.aliquota:.2f}'.replace('.', ',')}%)",
-        )
-        cell.font = Font(bold=True, color="065F46")
-        cell.fill = title_fill
-        cell.alignment = center
+        c = ws.cell(row=row, column=1, value=f"{lote.titulo}   ·   alíquota IRRF {_pct(lote.aliquota)}")
+        c.font = Font(bold=True, size=12, color=EMERALD)
+        c.border = Border(bottom=Side(style="medium", color=EMERALD))
         row += 1
 
-        for col, header in enumerate(["Nº Nota", "Data", "VALOR BRUTO", "IRRF", "VALOR LÍQUIDO"], 1):
+        for col, header in enumerate(["Nº Nota", "Data", "Valor Bruto", "IRRF", "Valor Líquido"], 1):
             c = ws.cell(row=row, column=col, value=header)
             c.font = white_bold
             c.fill = dark
@@ -76,74 +109,67 @@ async def export_excel() -> StreamingResponse:
             c.border = border
         row += 1
 
-        for nota in notas:
-            ws.cell(row=row, column=1, value=nota.numero).border = border
-            ws.cell(row=row, column=1).alignment = Alignment(horizontal="center", vertical="center")
-            date_cell = ws.cell(
-                row=row,
-                column=2,
-                value=datetime.strptime(nota.data, "%Y-%m-%d").date(),
-            )
-            date_cell.number_format = "DD/MM/YYYY"
-            date_cell.border = border
-            date_cell.alignment = Alignment(horizontal="center", vertical="center")
-            c = ws.cell(row=row, column=3, value=round(nota.valor_bruto, 2))
-            c.number_format = MONEY_FMT
-            c.border = border
-            c = ws.cell(row=row, column=4, value=round(nota.irrf, 2))
-            c.number_format = MONEY_FMT
-            c.border = border
-            c = ws.cell(row=row, column=5, value=round(nota.valor_liquido, 2))
-            c.number_format = MONEY_FMT
-            c.border = border
+        for i, nota in enumerate(lote.notas):
+            values = [
+                nota.numero,
+                datetime.strptime(nota.data, "%Y-%m-%d").date(),
+                round(nota.valor_bruto, 2),
+                round(nota.irrf, 2),
+                round(nota.valor_liquido, 2),
+            ]
+            for col, value in enumerate(values, 1):
+                c = ws.cell(row=row, column=col, value=value)
+                c.border = border
+                if i % 2:
+                    c.fill = zebra
+                if col <= 2:
+                    c.alignment = center
+                if col == 2:
+                    c.number_format = "DD/MM/YYYY"
+                if col >= 3:
+                    c.number_format = MONEY_FMT
             row += 1
 
-        total_bruto = round(sum(n.valor_bruto for n in notas), 2)
-        total_irrf = round(sum(n.irrf for n in notas), 2)
-        total_liq = round(sum(n.valor_liquido for n in notas), 2)
-
-        # Separate "Valores Totais das Notas" block, one blank row below the notes table
+        # "Valores Totais das Notas" block
         row += 1
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
-        c = ws.cell(row=row, column=1, value="VALORES TOTAIS DAS NOTAS")
+        qtd = len(lote.notas)
+        c = ws.cell(
+            row=row, column=1, value=f"VALORES TOTAIS DAS NOTAS   ·   {qtd} {'nota' if qtd == 1 else 'notas'}"
+        )
         c.font = white_bold
         c.fill = dark
         c.alignment = center
         row += 1
-        ws.merge_cells(start_row=row, start_column=1, end_row=row + 1, end_column=2)
-        qtd = len(notas)
-        c = ws.cell(row=row, column=1, value=f"{qtd} {'nota' if qtd == 1 else 'notas'}")
-        c.font = Font(bold=True)
-        c.fill = totals_fill
-        c.alignment = center
         for col, label in zip(range(3, 6), ["Valor Bruto Total", "Valor do IRRF Total", "Valor Líquido Total"]):
             c = ws.cell(row=row, column=col, value=label)
-            c.font = Font(bold=True, color="334155")
+            c.font = Font(bold=True, size=9, color="334155")
             c.fill = totals_fill
             c.alignment = center
             c.border = border
         row += 1
-        for col, value in zip(range(3, 6), [total_bruto, total_irrf, total_liq]):
+        for col, value in zip(range(3, 6), [bruto, irrf, liquido]):
             c = ws.cell(row=row, column=col, value=value)
-            c.font = Font(bold=True, size=12)
+            c.font = Font(bold=True, size=12, color=EMERALD if col == 4 else INK)
             c.number_format = MONEY_FMT
+            c.alignment = center
             c.border = border
-        for r in (row - 1, row):
-            for col in (1, 2):
-                ws.cell(row=r, column=col).border = border
         row += 3
 
     for col, width in zip(range(1, 6), [14, 14, 20, 20, 22]):
         ws.column_dimensions[get_column_letter(col)].width = width
+    ws.page_setup.orientation = "portrait"
+    ws.page_setup.fitToWidth = 1
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToHeight = 0
 
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     return StreamingResponse(
         buf,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="notas-fiscais-{stamp}.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="{_filename(projeto.nome, "xlsx")}"'},
     )
 
 
@@ -151,8 +177,39 @@ async def export_excel() -> StreamingResponse:
 
 
 @router.get("/export/pdf")
-async def export_pdf() -> StreamingResponse:
-    lotes = await _collect_lotes()
+async def export_pdf(projeto_id: str = Query(...)) -> StreamingResponse:
+    projeto = await get_projeto_or_404(projeto_id)
+    lotes = await collect_lotes(projeto_id)
+    emitido = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M")
+
+    ink = colors.HexColor(f"#{INK}")
+    emerald = colors.HexColor(f"#{EMERALD}")
+    line = colors.HexColor(f"#{LINE}")
+
+    def _page_frame(canvas, doc) -> None:
+        width, height = A4
+        canvas.saveState()
+        # top rule + letterhead
+        canvas.setFillColor(ink)
+        canvas.rect(0, height - 6 * mm, width, 6 * mm, stroke=0, fill=1)
+        canvas.setFillColor(emerald)
+        canvas.rect(0, height - 7.2 * mm, width, 1.2 * mm, stroke=0, fill=1)
+        canvas.setFillColor(ink)
+        canvas.setFont("Helvetica-Bold", 13)
+        canvas.drawString(15 * mm, height - 17 * mm, "Relatório de Notas Fiscais — IRRF")
+        canvas.setFont("Helvetica", 9)
+        canvas.setFillColor(colors.HexColor("#475569"))
+        canvas.drawString(15 * mm, height - 22.5 * mm, f"Projeto: {projeto.nome}")
+        canvas.drawRightString(width - 15 * mm, height - 17 * mm, f"Emitido em {emitido} (UTC)")
+        canvas.setStrokeColor(line)
+        canvas.setLineWidth(0.6)
+        canvas.line(15 * mm, height - 26 * mm, width - 15 * mm, height - 26 * mm)
+        # footer
+        canvas.line(15 * mm, 13 * mm, width - 15 * mm, 13 * mm)
+        canvas.setFont("Helvetica", 8)
+        canvas.drawString(15 * mm, 9 * mm, "Calculadora de Notas Fiscais")
+        canvas.drawRightString(width - 15 * mm, 9 * mm, f"Página {doc.page}")
+        canvas.restoreState()
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -160,73 +217,51 @@ async def export_pdf() -> StreamingResponse:
         pagesize=A4,
         leftMargin=15 * mm,
         rightMargin=15 * mm,
-        topMargin=15 * mm,
-        bottomMargin=15 * mm,
-        title="Relatório de Notas Fiscais — IRRF",
+        topMargin=32 * mm,
+        bottomMargin=20 * mm,
+        title=f"Notas Fiscais — {projeto.nome}",
     )
     styles = getSampleStyleSheet()
-    h1 = ParagraphStyle("H1", parent=styles["Title"], fontSize=16, spaceAfter=2)
-    sub = ParagraphStyle("Sub", parent=styles["Normal"], fontSize=9, textColor=colors.HexColor("#475569"), alignment=1)
-    h2 = ParagraphStyle("H2", parent=styles["Heading2"], fontSize=11, spaceBefore=10, spaceAfter=4, textColor=colors.HexColor("#065F46"))
+    h2 = ParagraphStyle(
+        "H2", parent=styles["Heading2"], fontSize=12, leading=15, spaceBefore=4, spaceAfter=1, textColor=ink
+    )
+    meta = ParagraphStyle("Meta", parent=styles["Normal"], fontSize=8.5, textColor=emerald, spaceAfter=5)
+    empty = ParagraphStyle("Empty", parent=styles["Normal"], fontSize=9, textColor=colors.HexColor("#64748B"))
 
-    story: list = [
-        Paragraph("Relatório de Notas Fiscais — IRRF", h1),
-        Paragraph(f"Emitido em {datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M')} (UTC)", sub),
-        Spacer(1, 6 * mm),
-    ]
+    story: list = []
+    if not lotes:
+        story.append(Paragraph("Nenhum lote neste projeto.", empty))
 
-    for lote, notas in lotes:
+    for lote in lotes:
+        bruto, irrf, liquido = _totais(lote)
         data: list[list] = [["Nº NOTA", "DATA", "VALOR BRUTO", "IRRF", "VALOR LÍQUIDO"]]
-        for n in notas:
-            data.append(
-                [
-                    n.numero,
-                    _fmt_date(n.data),
-                    _brl(n.valor_bruto),
-                    _brl(n.irrf),
-                    _brl(n.valor_liquido),
-                ]
-            )
-        total_bruto = round(sum(n.valor_bruto for n in notas), 2)
-        total_irrf = round(sum(n.irrf for n in notas), 2)
-        total_liq = round(sum(n.valor_liquido for n in notas), 2)
+        for n in lote.notas:
+            data.append([n.numero, _fmt_date(n.data), _brl(n.valor_bruto), _brl(n.irrf), _brl(n.valor_liquido)])
 
-        story.append(
-            Paragraph(
-                f"{lote.titulo} — alíquota IRRF {f'{lote.aliquota:.2f}'.replace('.', ',')}%",
-                h2,
-            )
-        )
-        table = Table(
-            data,
-            colWidths=[30 * mm, 30 * mm, 40 * mm, 32 * mm, 38 * mm],
-            repeatRows=1,
-        )
-        table.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
-                    ("ALIGN", (0, 0), (1, -1), "CENTER"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
-                    ("TOPPADDING", (0, 0), (-1, -1), 3),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                ]
-            )
-        )
-        story.append(table)
+        table = Table(data, colWidths=[30 * mm, 30 * mm, 40 * mm, 32 * mm, 38 * mm], repeatRows=1)
+        style = [
+            ("BACKGROUND", (0, 0), (-1, 0), ink),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+            ("ALIGN", (0, 0), (1, -1), "CENTER"),
+            ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
+            ("LINEBELOW", (0, 1), (-1, -1), 0.4, line),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (2, 0), (-1, -1), 8),
+        ]
+        for i in range(2, len(data), 2):
+            style.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor(f"#{ZEBRA}")))
+        table.setStyle(TableStyle(style))
 
-        # Separate "Valores Totais das Notas" block
-        qtd = len(notas)
+        qtd = len(lote.notas)
         totais = Table(
             [
                 [f"VALORES TOTAIS DAS NOTAS  ·  {qtd} {'nota' if qtd == 1 else 'notas'}", "", ""],
                 ["Valor Bruto Total", "Valor do IRRF Total", "Valor Líquido Total"],
-                [_brl(total_bruto), _brl(total_irrf), _brl(total_liq)],
+                [_brl(bruto), _brl(irrf), _brl(liquido)],
             ],
             colWidths=[170 * mm / 3] * 3,
         )
@@ -234,30 +269,40 @@ async def export_pdf() -> StreamingResponse:
             TableStyle(
                 [
                     ("SPAN", (0, 0), (-1, 0)),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("BACKGROUND", (0, 0), (-1, 0), ink),
                     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F1F5F9")),
+                    ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor(f"#{TOTALS}")),
                     ("TEXTCOLOR", (0, 1), (-1, 1), colors.HexColor("#334155")),
+                    ("TEXTCOLOR", (1, 2), (1, 2), emerald),
                     ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
                     ("FONTSIZE", (0, 0), (-1, 1), 8),
-                    ("FONTSIZE", (0, 2), (-1, 2), 11),
+                    ("FONTSIZE", (0, 2), (-1, 2), 12),
                     ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    ("BOX", (0, 0), (-1, -1), 1.2, colors.HexColor("#0F172A")),
-                    ("INNERGRID", (0, 1), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
-                    ("TOPPADDING", (0, 0), (-1, -1), 4),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ("BOX", (0, 0), (-1, -1), 1, ink),
+                    ("LINEBEFORE", (1, 1), (-1, -1), 0.5, line),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ]
+            )
+        )
+
+        story.append(
+            KeepTogether(
+                [
+                    Paragraph(lote.titulo, h2),
+                    Paragraph(f"Alíquota IRRF {_pct(lote.aliquota)}  ·  {qtd} {'nota' if qtd == 1 else 'notas'}", meta),
+                    table,
                 ]
             )
         )
         story.append(Spacer(1, 4 * mm))
-        story.append(totais)
-        story.append(Spacer(1, 8 * mm))
+        story.append(KeepTogether([totais]))
+        story.append(Spacer(1, 10 * mm))
 
-    doc.build(story)
+    doc.build(story, onFirstPage=_page_frame, onLaterPages=_page_frame)
     buf.seek(0)
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     return StreamingResponse(
         buf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="notas-fiscais-{stamp}.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="{_filename(projeto.nome, "pdf")}"'},
     )

@@ -1,6 +1,6 @@
 """Lotes (batches) of notas fiscais and their notes — CRUD on /api."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pymongo import ASCENDING
 
 from lib.db import db
@@ -15,6 +15,8 @@ from models.fiscal import (
     NotaUpdate,
     compute_irrf,
 )
+
+from routers.projetos import get_projeto_or_404
 
 router = APIRouter()
 
@@ -39,8 +41,10 @@ async def _get_lote_or_404(lote_id: str) -> Lote:
     return Lote(**doc)
 
 
-async def collect_lotes() -> list[LoteComNotas]:
-    lotes = await db.lotes.find().sort("criado_em", ASCENDING).to_list(500)
+async def collect_lotes(projeto_id: str) -> list[LoteComNotas]:
+    lotes = (
+        await db.lotes.find({"projeto_id": projeto_id}).sort("criado_em", ASCENDING).to_list(500)
+    )
     out: list[LoteComNotas] = []
     for doc in lotes:
         lote = Lote(**doc)
@@ -53,12 +57,14 @@ async def collect_lotes() -> list[LoteComNotas]:
 
 
 @router.get("/lotes", response_model=list[LoteComNotas])
-async def list_lotes() -> list[LoteComNotas]:
-    return await collect_lotes()
+async def list_lotes(projeto_id: str = Query(...)) -> list[LoteComNotas]:
+    await get_projeto_or_404(projeto_id)
+    return await collect_lotes(projeto_id)
 
 
 @router.post("/lotes", response_model=Lote, status_code=201)
 async def create_lote(input: LoteCreate) -> Lote:
+    await get_projeto_or_404(input.projeto_id)
     lote = Lote(**input.model_dump())
     await db.lotes.insert_one(lote.model_dump())
     return lote
@@ -83,6 +89,13 @@ async def delete_lote(lote_id: str) -> None:
     await _get_lote_or_404(lote_id)
     await db.notas.delete_many({"lote_id": lote_id})
     await db.lotes.delete_one({"id": lote_id})
+
+
+@router.delete("/lotes/{lote_id}/notas", status_code=204)
+async def clear_notas(lote_id: str) -> None:
+    """Explicit user action (confirmed in the UI): removes every note of one lote, keeps the lote."""
+    await _get_lote_or_404(lote_id)
+    await db.notas.delete_many({"lote_id": lote_id})
 
 
 @router.post("/lotes/{lote_id}/notas", response_model=NotaOut, status_code=201)

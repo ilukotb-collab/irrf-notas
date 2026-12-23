@@ -1,9 +1,10 @@
 """Example batch (the user's reference data) for the 'Carregar Exemplo' button."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from lib.db import db
 from models.fiscal import Lote, Nota
+from routers.projetos import get_projeto_or_404
 
 router = APIRouter()
 
@@ -21,20 +22,15 @@ _EXEMPLO_VALORES = [
 
 
 @router.post("/lotes/exemplo", response_model=Lote, status_code=201)
-async def criar_lote_exemplo() -> Lote:
-    existing = await db.lotes.find_one({"titulo": EXEMPLO_TITULO})
+async def criar_lote_exemplo(projeto_id: str = Query(...)) -> Lote:
+    await get_projeto_or_404(projeto_id)
+    existing = await db.lotes.find_one({"titulo": EXEMPLO_TITULO, "projeto_id": projeto_id})
     if existing:
         return Lote(**existing)
 
-    lote = Lote(titulo=EXEMPLO_TITULO, aliquota=EXEMPLO_ALIQUOTA, data=EXEMPLO_DATA)
+    lote = Lote(projeto_id=projeto_id, titulo=EXEMPLO_TITULO, aliquota=EXEMPLO_ALIQUOTA, data=EXEMPLO_DATA)
     await db.lotes.insert_one(lote.model_dump())
     for numero, valor in zip(_EXEMPLO_NOTAS, _EXEMPLO_VALORES):
         nota = Nota(lote_id=lote.id, numero=numero, data=EXEMPLO_DATA, valor_bruto=valor)
         await db.notas.insert_one(nota.model_dump())
     return lote
-
-
-@router.get("/lotes/exemplo/check")
-async def exemplo_existe() -> dict:
-    existing = await db.lotes.find_one({"titulo": EXEMPLO_TITULO})
-    return {"existe": existing is not None}

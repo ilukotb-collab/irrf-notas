@@ -18,8 +18,20 @@ export interface NotaOut extends Nota {
   valor_liquido: number;
 }
 
+export interface Projeto {
+  id: string;
+  nome: string;
+  criado_em: string;
+}
+
+export interface ProjetoResumo extends Projeto {
+  qtd_lotes: number;
+  qtd_notas: number;
+}
+
 export interface Lote {
   id: string;
+  projeto_id: string;
   titulo: string;
   aliquota: number;
   data: string; // ISO "YYYY-MM-DD" — default for new notes; PATCH applies it to every note

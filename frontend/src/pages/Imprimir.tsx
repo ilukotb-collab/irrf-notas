@@ -1,33 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Printer, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
 import { apiGet } from "@/lib/api";
 import { fmtBRL, fmtDataBR, fmtPct, totaisDe, type LoteComNotas } from "@/lib/fiscal";
+import { useProjetoAtual } from "@/lib/projetoAtual";
 import { buttonVariants } from "@/components/ui/button";
 import TotaisNotas from "@/components/TotaisNotas";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
-// Print-optimized view: all lotes stacked on the same page, no interactive chrome.
+// Print-optimized report of the open project: letterhead, every lote on the same document.
 export default function Imprimir() {
-  const { data: lotes, isPending } = useQuery({
-    queryKey: ["lotes"],
-    queryFn: () => apiGet<LoteComNotas[]>("/lotes"),
+  const { atual, isPending: projetosPending } = useProjetoAtual();
+  const projetoId = atual?.id ?? null;
+  const { data: lotes, isPending: lotesPending } = useQuery({
+    queryKey: ["lotes", projetoId],
+    queryFn: () => apiGet<LoteComNotas[]>(`/lotes?projeto_id=${projetoId}`),
+    enabled: projetoId !== null,
   });
 
   const lista = lotes ?? [];
-  const emitidoEm = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  const isPending = projetosPending || (projetoId !== null && lotesPending);
+  const emitidoEm = new Date().toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" });
+  const qtdNotas = lista.reduce((acc, l) => acc + l.notas.length, 0);
 
   return (
-    <div className="min-h-svh bg-white text-black">
-      <div className="mx-auto max-w-4xl px-6 py-6">
-        <div className="mb-6 flex items-center justify-between no-print">
+    <div className="min-h-svh bg-[#E9EDF1] text-black print:bg-white">
+      {/* Toolbar (screen only) */}
+      <div className="sticky top-0 z-10 border-b border-[#CBD5E1] bg-white/90 backdrop-blur no-print">
+        <div className="mx-auto flex max-w-[210mm] items-center justify-between px-4 py-3">
           <Link
             to="/"
             className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -35,6 +34,7 @@ export default function Imprimir() {
           >
             <ArrowLeft className="size-4" /> Voltar
           </Link>
+          <p className="text-xs text-[#475569]">Prévia de impressão · A4</p>
           <button
             onClick={() => window.print()}
             className={buttonVariants({ variant: "default", size: "sm" })}
@@ -43,85 +43,113 @@ export default function Imprimir() {
             <Printer className="size-4" /> Imprimir agora
           </button>
         </div>
+      </div>
 
-        <div className="mb-6 border-b-2 border-black pb-3 text-center">
-          <h1 className="font-heading text-2xl font-bold tracking-tight">
-            Relatório de Notas Fiscais — IRRF
-          </h1>
-          <p className="mt-1 text-xs text-[#333333]">Emitido em {emitidoEm}</p>
-        </div>
+      {/* A4 sheet */}
+      <article
+        className="print-sheet mx-auto my-8 max-w-[210mm] bg-white shadow-[0_10px_40px_-12px_rgba(15,23,42,0.35)] print:my-0 print:max-w-none print:shadow-none"
+        data-testid="print-sheet"
+      >
+        {/* Letterhead */}
+        <div className="h-2 bg-[#0F172A]" />
+        <div className="h-1 bg-[#059669]" />
+        <header className="flex items-start justify-between gap-6 px-10 pb-5 pt-7">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-[#0F172A] text-[#34D399]">
+              <Receipt className="size-5" />
+            </div>
+            <div>
+              <h1 className="font-heading text-xl font-bold tracking-tight">
+                Relatório de Notas Fiscais — IRRF
+              </h1>
+              <p className="mt-0.5 text-sm text-[#334155]" data-testid="print-projeto-nome">
+                Projeto: <strong>{atual?.nome ?? "—"}</strong>
+              </p>
+            </div>
+          </div>
+          <div className="text-right text-xs leading-relaxed text-[#475569]">
+            <p>Emitido em</p>
+            <p className="font-semibold text-[#0F172A]">{emitidoEm}</p>
+            <p className="mt-1">
+              {lista.length} {lista.length === 1 ? "lote" : "lotes"} · {qtdNotas}{" "}
+              {qtdNotas === 1 ? "nota" : "notas"}
+            </p>
+          </div>
+        </header>
+        <div className="mx-10 border-t border-[#CBD5E1]" />
 
-        {isPending && (
-          <p className="py-12 text-center text-sm text-[#333333]" data-testid="print-loading">
-            Carregando lotes…
-          </p>
-        )}
+        <div className="flex flex-col gap-10 px-10 py-8">
+          {isPending && (
+            <p className="py-12 text-center text-sm text-[#475569]" data-testid="print-loading">
+              Carregando lotes…
+            </p>
+          )}
 
-        {!isPending && lista.length === 0 && (
-          <p className="py-12 text-center text-sm text-[#333333]" data-testid="print-empty">
-            Nenhum lote para imprimir.
-          </p>
-        )}
+          {!isPending && lista.length === 0 && (
+            <p className="py-12 text-center text-sm text-[#475569]" data-testid="print-empty">
+              Nenhum lote para imprimir neste projeto.
+            </p>
+          )}
 
-        <div className="flex flex-col gap-8">
           {lista.map((lote) => {
             const t = totaisDe(lote.notas);
             return (
-              <section key={lote.id} className="print-block">
-                <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">
-                  Titulo — {lote.titulo}{" "}
-                  <span className="font-normal normal-case">
-                    (alíquota IRRF {fmtPct(lote.aliquota)})
-                  </span>
-                </h2>
-                <Table className="text-xs">
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="border border-black bg-black text-center text-white">
-                        Nº Nota
-                      </TableHead>
-                      <TableHead className="border border-black bg-black text-center text-white">
-                        Data
-                      </TableHead>
-                      <TableHead className="border border-black bg-black text-center text-white">
-                        VALOR BRUTO
-                      </TableHead>
-                      <TableHead className="border border-black bg-black text-center text-white">
-                        IRRF
-                      </TableHead>
-                      <TableHead className="border border-black bg-black text-center text-white">
-                        VALOR LÍQUIDO
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {lote.notas.map((nota) => (
-                      <tr key={nota.id} className="border-b border-[#333333]">
-                        <TableCell className="border border-[#333333] py-1.5 text-center font-mono">
-                          {nota.numero}
-                        </TableCell>
-                        <TableCell className="border border-[#333333] py-1.5 text-center font-mono">
-                          {fmtDataBR(nota.data)}
-                        </TableCell>
-                        <TableCell className="border border-[#333333] py-1.5 text-right font-mono tabular-nums">
+              <section key={lote.id} className="print-block" data-testid={`print-lote-${lote.id}`}>
+                <div className="mb-3 flex items-end justify-between gap-4 border-b-2 border-[#059669] pb-1.5">
+                  <h2 className="font-heading text-base font-bold tracking-tight">{lote.titulo}</h2>
+                  <p className="text-xs text-[#047857]">
+                    Alíquota IRRF <strong>{fmtPct(lote.aliquota)}</strong>
+                  </p>
+                </div>
+                <table className="w-full border-collapse text-[12px]">
+                  <thead>
+                    <tr className="bg-[#0F172A] text-white">
+                      <th className="px-3 py-2 text-center font-semibold">Nº Nota</th>
+                      <th className="px-3 py-2 text-center font-semibold">Data</th>
+                      <th className="px-3 py-2 text-right font-semibold">Valor Bruto</th>
+                      <th className="px-3 py-2 text-right font-semibold">IRRF</th>
+                      <th className="px-3 py-2 text-right font-semibold">Valor Líquido</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lote.notas.map((nota, i) => (
+                      <tr
+                        key={nota.id}
+                        className={`border-b border-[#E2E8F0] ${i % 2 ? "bg-[#F8FAFC]" : "bg-white"}`}
+                      >
+                        <td className="px-3 py-1.5 text-center font-mono">{nota.numero}</td>
+                        <td className="px-3 py-1.5 text-center font-mono">{fmtDataBR(nota.data)}</td>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums">
                           {fmtBRL(nota.valor_bruto)}
-                        </TableCell>
-                        <TableCell className="border border-[#333333] py-1.5 text-right font-mono tabular-nums">
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums">
                           {fmtBRL(nota.irrf)}
-                        </TableCell>
-                        <TableCell className="border border-[#333333] py-1.5 text-right font-mono tabular-nums">
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums">
                           {fmtBRL(nota.valor_liquido)}
-                        </TableCell>
+                        </td>
                       </tr>
                     ))}
-                  </TableBody>
-                </Table>
+                    {lote.notas.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="py-4 text-center text-[#475569]">
+                          Sem notas neste lote.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
                 <TotaisNotas totais={t} loteId={lote.id} variant="print" />
               </section>
             );
           })}
         </div>
-      </div>
+
+        <footer className="mx-10 flex justify-between border-t border-[#CBD5E1] py-4 text-[10px] text-[#475569]">
+          <span>Calculadora de Notas Fiscais</span>
+          <span>{atual?.nome}</span>
+        </footer>
+      </article>
     </div>
   );
 }

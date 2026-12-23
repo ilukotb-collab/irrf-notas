@@ -25,10 +25,11 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   lote?: Lote | null;
+  projetoId: string;
 }
 
 // Creates a new lote when `lote` is null, edits metadata otherwise.
-export default function LoteDialog({ open, onOpenChange, lote }: Props) {
+export default function LoteDialog({ open, onOpenChange, lote, projetoId }: Props) {
   const queryClient = useQueryClient();
   const [titulo, setTitulo] = useState("");
   const [aliquotaStr, setAliquotaStr] = useState("");
@@ -46,10 +47,11 @@ export default function LoteDialog({ open, onOpenChange, lote }: Props) {
   const mutation = useMutation({
     mutationFn: async (payload: { titulo: string; aliquota: number }) => {
       if (lote) return apiPatch<Lote>(`/lotes/${lote.id}`, payload);
-      return apiPost<Lote>("/lotes", payload);
+      return apiPost<Lote>("/lotes", { ...payload, projeto_id: projetoId });
     },
     onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["lotes"] });
+      queryClient.invalidateQueries({ queryKey: ["projetos"] });
       toast.success(lote ? "Lote atualizado" : `Lote "${saved.titulo}" criado com sucesso`);
       onOpenChange(false);
     },
