@@ -1,0 +1,199 @@
+{
+  "theme": {
+    "mode": "light",
+    "description": "Clean, high-precision Swiss-accounting aesthetic tailored for Brazilian fiscal calculations, print-friendly monochrome & subtle emerald accents (representing financial trust and Brazilian real BRL currency)."
+  },
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F8FAFC",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569",
+        "roles": {
+          "link": "#047857",
+          "error": "#B91C1C",
+          "success": "#047857",
+          "warning": "#B45309"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569",
+        "roles": {
+          "link": "#047857",
+          "error": "#B91C1C",
+          "success": "#047857",
+          "warning": "#B45309"
+        }
+      },
+      {
+        "name": "table_header",
+        "kind": "solid",
+        "bg": "#0F172A",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "accent_badge": "#34D399"
+        }
+      },
+      {
+        "name": "table_totals_row",
+        "kind": "solid",
+        "bg": "#F1F5F9",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#334155"
+      },
+      {
+        "name": "badge_irrf",
+        "kind": "solid",
+        "bg": "#ECFDF5",
+        "on_bg": "#065F46",
+        "on_bg_muted": "#047857"
+      },
+      {
+        "name": "badge_override",
+        "kind": "solid",
+        "bg": "#FEF3C7",
+        "on_bg": "#92400E",
+        "on_bg_muted": "#78350F"
+      },
+      {
+        "name": "header_bar",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569"
+      },
+      {
+        "name": "print_surface",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#000000",
+        "on_bg_muted": "#333333"
+      }
+    ],
+    "accent": "#059669",
+    "on_accent": "#FFFFFF",
+    "border_subtle": "#E2E8F0",
+    "border_medium": "#CBD5E1",
+    "border_strong": "#94A3B8"
+  },
+  "typography": {
+    "font_family_heading": "Outfit, sans-serif",
+    "font_family_sans": "Plus Jakarta Sans, sans-serif",
+    "font_family_mono": "JetBrains Mono, monospace",
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 24,
+      "h3": 20,
+      "body": 16,
+      "caption": 14
+    },
+    "rules": {
+      "headings": "Outfit with tracking-tight and font-semibold / font-bold. Never use Inter for headings.",
+      "numbers_and_currency": "Use JetBrains Mono or tabular-nums (font-mono tracking-tight) for all currency (R$) values, tax rates, and invoice IDs for instant scannability and column alignment.",
+      "body_text": "Plus Jakarta Sans for readable Brazilian Portuguese form labels, instructions, batch titles, and modal dialogs.",
+      "text_sizes": "Max H1 36px/48px, Section H2 24px, Batch header H3 20px, Table text 14-16px, Small badges 12-14px."
+    }
+  },
+  "entry_surfaces": {
+    "/": "Branded single-screen fiscal workspace with top command bar (export XLSX/PDF, new batch button, summary totals strip) and modular spreadsheet batch cards below with live calculations.",
+    "/print": "Clean multi-batch printable fiscal report with high-contrast tabular layout formatted for A4 portrait/landscape printing without interactive controls."
+  },
+  "layout_and_grids": {
+    "structure": "Single-page responsive fiscal dashboard with sticky/fixed header command bar, grand summary metrics banner, and accordion/card-based batch list.",
+    "batch_card": "Spreadsheet bento card: Batch header with Empresa name, default alíquota (with quick edit), quick batch actions (Add Note, Duplicate, Delete, Reset), followed by a dense data-grid with column headers: ['Nº Nota e Data', 'VALOR BRUTO', 'ALÍQUOTA / RETENÇÃO IRRF', 'VALOR LÍQUIDO', 'AÇÕES'], and bottom highlighted Totals Footer row.",
+    "grand_totals_bar": "Sticky bottom or prominent top overview card displaying consolidated metrics: Total Geral de Lotes, Total Notas Fiscais, Total Valor Bruto (R$), Total IRRF Retido (R$), Total Valor Líquido (R$).",
+    "print_styles": "@media print optimization removing buttons, shadows, background colors where unnecessary, adding clean page-breaks between large batches and high-contrast black/grey borders."
+  },
+  "visual_enhancers": {
+    "spreadsheet_feel": "Grid borders with 1px slate-200 lines, alternating subtle row hover (#F8FAFC), compact row padding (py-2 px-3), right-aligned currency columns with tabular numbers.",
+    "brazilian_currency_input": "Masked currency inputs for Brazilian Real (e.g. automatically handling 'R$ 1.234,56' or cents input) and formatted date input (DD/MM/AAAA).",
+    "tax_override_indicator": "Visual amber pill badge 'Alíquota Manual' when a specific note has custom IRRF override instead of batch default rate.",
+    "empty_state": "Friendly empty state illustration with sample 1-click preset batches (e.g. 'Serviços de TI - 1,5%', 'Consultoria Empresarial - 1,5%', 'Locação / Outros - 0,24%')."
+  },
+  "motion": {
+    "table_rows": "Smooth entrance animation when adding/deleting note rows using framer-motion/motion.",
+    "totals_counter": "Fluid transition of computed totals when gross values or tax rates change.",
+    "dialogs": "Smooth backdrop fade-in and subtle zoom-in for batch creation and export configuration modals.",
+    "reduced_motion": "All animations wrapped with prefers-reduced-motion checks."
+  },
+  "accessibility": {
+    "wcag_level": "WCAG AA compliant contrast (minimum 4.5:1 text against background).",
+    "tabular_nums": "Numeric alignments with font-mono for screen reader and keyboard accessibility.",
+    "keyboard_navigation": "Enter key on note row creates a new row or submits inline editing; arrow keys allow fast navigation across cells.",
+    "aria_labels": "All action buttons (Excluir nota, Editar alíquota, Duplicar lote, Exportar PDF/Excel) have explicit aria-label and data-testid attributes."
+  },
+  "component_hierarchy": [
+    {
+      "name": "FiscalHeader",
+      "path": "frontend/src/components/FiscalHeader.tsx",
+      "description": "App bar with title 'Calculadora de Notas Fiscais - IRRF', quick action buttons: '+ Novo Lote', 'Carregar Exemplo', 'Exportar Excel (.xlsx)', 'Exportar PDF', 'Imprimir'."
+    },
+    {
+      "name": "GrandSummaryBar",
+      "path": "frontend/src/components/GrandSummaryBar.tsx",
+      "description": "Metric cards displaying consolidated totals across all batches: Total Bruto, Total IRRF, Total Líquido, Quantidade de Notas."
+    },
+    {
+      "name": "BatchList",
+      "path": "frontend/src/components/BatchList.tsx",
+      "description": "List of all batches with drag/reorder or list view, collapse/expand toggle, and bulk actions."
+    },
+    {
+      "name": "BatchCard",
+      "path": "frontend/src/components/BatchCard.tsx",
+      "description": "Individual batch container featuring company name input, default tax rate selector/input (e.g. 0.24%, 1.5%, 4.8%), fast note addition form, Excel-styled table, and batch footer totals."
+    },
+    {
+      "name": "BatchTable",
+      "path": "frontend/src/components/BatchTable.tsx",
+      "description": "Dense tabular grid showing columns: Nº da Nota, Data de Emissão, Valor Bruto (R$), IRRF calculado / override (R$ e %), Valor Líquido (R$), and row delete/edit buttons."
+    },
+    {
+      "name": "QuickAddNoteRow",
+      "path": "frontend/src/components/QuickAddNoteRow.tsx",
+      "description": "Inline fast-entry row to rapid-fire add notes with Tab/Enter key support."
+    },
+    {
+      "name": "BatchModalDialog",
+      "path": "frontend/src/components/BatchModalDialog.tsx",
+      "description": "Dialog for creating a new batch or editing existing batch metadata (Empresa, Alíquota padrão, CNPJ opcional, Descrição)."
+    },
+    {
+      "name": "ExportReportModal",
+      "path": "frontend/src/components/ExportReportModal.tsx",
+      "description": "Modal with preview options before downloading Excel or generating PDF with customized headers/date ranges."
+    },
+    {
+      "name": "PrintView",
+      "path": "frontend/src/components/PrintView.tsx",
+      "description": "Dedicated clean print-optimized view rendering all batches sequentially with clear headers and footer signatures."
+    }
+  ],
+  "image_urls": {},
+  "instructions_to_main_agent": [
+    "Implement full pt-BR currency formatting utility: Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }) and parse Brazilian Real input (handling comma as decimal separator, e.g. 1.250,50 -> 1250.50).",
+    "Support standard default aliquots presets in Brazil: 0,24% (retenções específicas), 1,00%, 1,20%, 1,50% (serviços profissionais), 4,80%, or custom decimal percent.",
+    "Provide IRRF calculation formula: IRRF = Valor Bruto * (Alíquota / 100) (or manual override value), Valor Líquido = Valor Bruto - IRRF.",
+    "Persist all batches in browser localStorage as immediate offline cache AND sync with FastAPI backend MongoDB database so personal data is preserved.",
+    "Include sample seeded data on first load or via 'Carregar Dados de Exemplo' button so the user immediately sees a populated multi-batch table with real calculations.",
+    "Implement real Excel export (.xlsx) using backend openpyxl endpoint or frontend excel library with multiple sheets or formatted summary sheet.",
+    "Implement real PDF export (all batches formatted professionally with totals, company names, notes table, and grand summary) using backend reportlab/weasyprint or browser window.print() + dedicated CSS print media layout.",
+    "Ensure every interactive element has `data-testid` (e.g. data-testid='add-batch-button', data-testid='export-excel-button', data-testid='export-pdf-button', data-testid='input-valor-bruto', etc.).",
+    "Use Sonner for toast notifications ('Lote criado com sucesso', 'Nota fiscal adicionada', 'Planilha Excel exportada').",
+    "Strict light theme with clean slate-800 text, emerald-600 accents for money/fiscal trust, and crisp 1px borders."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Never use dark gradients; keep solid clean light-mode surfaces.",
+    "Do not center-align tabular financial data; right-align currency numbers and center dates/identifiers.",
+    "Always provide micro-interactions for adding, editing, and deleting items.",
+    "Use generous spacing inside containers (p-6, p-8) and tight dense spacing inside data tables (py-2 px-3) for maximum productivity."
+  ]
+}

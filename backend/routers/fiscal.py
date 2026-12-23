@@ -1,0 +1,110 @@
+"""Lotes (batches) of notas fiscais and their notes — CRUD on /api."""
+
+from fastapi import APIRouter, HTTPException
+from pymongo import ASCENDING
+
+from lib.db import db
+from models.fiscal import (
+    Lote,
+    LoteComNotas,
+    LoteCreate,
+    LoteUpdate,
+    Nota,
+    NotaCreate,
+    NotaOut,
+    NotaUpdate,
+    compute_irrf,
+)
+
+router = APIRouter()
+
+
+def _to_nota_out(doc: dict, aliquota: float) -> NotaOut:
+    nota = Nota(**doc)
+    irrf = compute_irrf(nota.valor_bruto, aliquota, nota.irrf_manual)
+    return NotaOut(
+        **nota.model_dump(),
+        aliquota=aliquota,
+        irrf=irrf,
+        valor_liquido=round(nota.valor_bruto - irrf, 2),
+    )
+
+
+async def _get_lote_or_404(lote_id: str) -> Lote:
+    doc = await db.lotes.find_one({"id": lote_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Lote não encontrado")
+    return Lote(**doc)
+
+
+@router.get("/lotes", response_model=list[LoteComNotas])
+async def list_lotes() -> list[LoteComNotas]:
+    lotes = await db.lotes.find().sort("criado_em", ASCENDING).to_list(500)
+    out: list[LoteComNotas] = []
+    for doc in lotes:
+        lote = Lote(**doc)
+        notas_docs = (
+            await db.notas.find({"lote_id": lote.id}).sort("criado_em", ASCENDING).to_list(5000)
+        )
+        notas = [_to_nota_out(d, lote.aliquota) for d in notas_docs]
+        out.append(LoteComNotas(**lote.model_dump(), notas=notas))
+    return out
+
+
+@router.post("/lotes", response_model=Lote, status_code=201)
+async def create_lote(input: LoteCreate) -> Lote:
+    lote = Lote(**input.model_dump())
+    await db.lotes.insert_one(lote.model_dump())
+    return lote
+
+
+@router.patch("/lotes/{lote_id}", response_model=Lote)
+async def update_lote(lote_id: str, input: LoteUpdate) -> Lote:
+    await _get_lote_or_404(lote_id)
+    updates = {k: v for k, v in input.model_dump(exclude_unset=True).items() if v is not None}
+    if not updates:
+        raise HTTPException(status_code=422, detail="Nada para atualizar")
+    await db.lotes.update_one({"id": lote_id}, {"$set": updates})
+    doc = await db.lotes.find_one({"id": lote_id})
+    return Lote(**doc)
+
+
+@router.delete("/lotes/{lote_id}", status_code=204)
+async def delete_lote(lote_id: str) -> None:
+    await _get_lote_or_404(lote_id)
+    await db.notas.delete_many({"lote_id": lote_id})
+    await db.lotes.delete_one({"id": lote_id})
+
+
+@router.post("/lotes/{lote_id}/notas", response_model=NotaOut, status_code=201)
+async def create_nota(lote_id: str, input: NotaCreate) -> NotaOut:
+    lote = await _get_lote_or_404(lote_id)
+    nota = Nota(lote_id=lote.id, **input.model_dump())
+    await db.notas.insert_one(nota.model_dump())
+    irrf = compute_irrf(nota.valor_bruto, lote.aliquota, nota.irrf_manual)
+    return NotaOut(
+        **nota.model_dump(),
+        aliquota=lote.aliquota,
+        irrf=irrf,
+        valor_liquido=round(nota.valor_bruto - irrf, 2),
+    )
+
+
+@router.patch("/notas/{nota_id}", response_model=NotaOut)
+async def update_nota(nota_id: str, input: NotaUpdate) -> NotaOut:
+    doc = await db.notas.find_one({"id": nota_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Nota não encontrada")
+    updates = {k: v for k, v in input.model_dump(exclude_unset=True).items() if v is not None}
+    if updates:
+        await db.notas.update_one({"id": nota_id}, {"$set": updates})
+    updated = await db.notas.find_one({"id": nota_id})
+    lote = await _get_lote_or_404(updated["lote_id"])
+    return _to_nota_out(updated, lote.aliquota)
+
+
+@router.delete("/notas/{nota_id}", status_code=204)
+async def delete_nota(nota_id: str) -> None:
+    result = await db.notas.delete_one({"id": nota_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Nota não encontrada")

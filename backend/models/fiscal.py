@@ -1,0 +1,75 @@
+"""Pydantic models for the fiscal invoice calculator (lotes + notas fiscais)."""
+
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class NotaCreate(BaseModel):
+    numero: str
+    data: str  # ISO date "YYYY-MM-DD"
+    valor_bruto: float = Field(ge=0)
+    irrf_manual: Optional[float] = Field(default=None, ge=0)
+
+
+class NotaUpdate(BaseModel):
+    numero: Optional[str] = None
+    data: Optional[str] = None
+    valor_bruto: Optional[float] = Field(default=None, ge=0)
+    irrf_manual: Optional[float] = Field(default=None, ge=0)
+
+
+class Nota(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    lote_id: str
+    numero: str
+    data: str
+    valor_bruto: float
+    irrf_manual: Optional[float] = None
+    criado_em: datetime = Field(default_factory=_now_utc)
+
+
+class NotaOut(Nota):
+    """Nota enriched with the resolved aliquota and computed tax values."""
+
+    aliquota: float
+    irrf: float
+    valor_liquido: float
+
+
+class LoteCreate(BaseModel):
+    titulo: str = Field(min_length=1)
+    aliquota: float = Field(ge=0, le=100)
+
+
+class LoteUpdate(BaseModel):
+    titulo: Optional[str] = Field(default=None, min_length=1)
+    aliquota: Optional[float] = Field(default=None, ge=0, le=100)
+
+
+class Lote(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    titulo: str
+    aliquota: float
+    criado_em: datetime = Field(default_factory=_now_utc)
+
+
+class LoteComNotas(Lote):
+    notas: list[NotaOut] = Field(default_factory=list)
+
+
+def compute_irrf(valor_bruto: float, aliquota: float, irrf_manual: Optional[float]) -> float:
+    """IRRF = manual override when given, else valor bruto * aliquota%, rounded to cents."""
+    if irrf_manual is not None:
+        return round(irrf_manual, 2)
+    return round(valor_bruto * (aliquota / 100.0), 2)
