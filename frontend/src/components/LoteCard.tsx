@@ -306,20 +306,20 @@ export default function LoteCard({ lote, onEdit }: Props) {
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
           Prévia dos totais · {totais.qtdNotas} {totais.qtdNotas === 1 ? "nota" : "notas"}
         </span>
-        <span className="text-sm">
-          <span className="text-[#475569]">Bruto </span>
+        <span className="inline-flex items-baseline gap-2 text-sm">
+          <span className="text-[#475569]">Bruto</span>
           <strong className="font-mono" data-testid={`preview-bruto-${lote.id}`}>
             {fmtBRL(totais.bruto)}
           </strong>
         </span>
-        <span className="text-sm">
-          <span className="text-[#475569]">IRRF </span>
+        <span className="inline-flex items-baseline gap-2 text-sm">
+          <span className="text-[#475569]">IRRF</span>
           <strong className="font-mono text-[#047857]" data-testid={`preview-irrf-${lote.id}`}>
             {fmtBRL(totais.irrf)}
           </strong>
         </span>
-        <span className="text-sm">
-          <span className="text-[#475569]">Líquido </span>
+        <span className="inline-flex items-baseline gap-2 text-sm">
+          <span className="text-[#475569]">Líquido</span>
           <strong className="font-mono" data-testid={`preview-liquido-${lote.id}`}>
             {fmtBRL(totais.liquido)}
           </strong>
