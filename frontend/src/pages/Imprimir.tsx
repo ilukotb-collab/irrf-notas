@@ -98,7 +98,11 @@ export default function Imprimir() {
                 <div className="mb-3 flex items-end justify-between gap-4 border-b-2 border-[#059669] pb-1.5">
                   <h2 className="font-heading text-base font-bold tracking-tight">{lote.titulo}</h2>
                   <p className="text-xs text-[#047857]">
-                    Alíquota IRRF <strong>{fmtPct(lote.aliquota)}</strong>
+                    {lote.sem_irrf ? (
+                      <strong>Sem retenção de IRRF</strong>
+                    ) : (
+                      <>Alíquota IRRF <strong>{fmtPct(lote.aliquota)}</strong></>
+                    )}
                   </p>
                 </div>
                 <table className="w-full border-collapse text-[12px]">

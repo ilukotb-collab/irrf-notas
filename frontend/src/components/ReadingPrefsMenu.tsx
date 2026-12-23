@@ -4,12 +4,14 @@ import {
   CONTRAST_OPTIONS,
   FONT_OPTIONS,
   SIZE_OPTIONS,
+  THEME_OPTIONS,
   loadReadingPrefs,
   saveReadingPrefs,
   type ContrastChoice,
   type FontChoice,
   type ReadingPrefs,
   type SizeChoice,
+  type ThemeChoice,
 } from "@/lib/readingPrefs";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,7 +40,7 @@ export default function ReadingPrefsMenu() {
           <Button
             variant="outline"
             size="sm"
-            aria-label="Opções de leitura: fonte, tamanho e contraste"
+            aria-label="Opções de leitura: fonte, tamanho, tema e contraste"
             data-testid="reading-prefs-button"
           />
         }
@@ -82,6 +84,28 @@ export default function ReadingPrefsMenu() {
                 closeOnClick={false}
               >
                 {o.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Tema</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={prefs.theme}
+            onValueChange={(v) => update({ ...prefs, theme: v as ThemeChoice })}
+          >
+            {THEME_OPTIONS.map((o) => (
+              <DropdownMenuRadioItem
+                key={o.value}
+                value={o.value}
+                data-testid={`theme-option-${o.value}`}
+                closeOnClick={false}
+              >
+                <span className="flex flex-col">
+                  <span>{o.label}</span>
+                  <span className="text-xs text-muted-foreground">{o.hint}</span>
+                </span>
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

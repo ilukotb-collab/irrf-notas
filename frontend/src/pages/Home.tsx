@@ -10,8 +10,9 @@ import {
   Printer,
   Receipt,
   Sparkles,
+  Trash2,
 } from "lucide-react";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import type { LoteComNotas } from "@/lib/fiscal";
 import { useProjetoAtual } from "@/lib/projetoAtual";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import LoteCard from "@/components/LoteCard";
 import LoteDialog from "@/components/LoteDialog";
 import ProjetoSwitcher from "@/components/ProjetoSwitcher";
 import ReadingPrefsMenu from "@/components/ReadingPrefsMenu";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function Home() {
   const queryClient = useQueryClient();
@@ -27,6 +29,7 @@ export default function Home() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<LoteComNotas | null>(null);
   const [novoProjetoAberto, setNovoProjetoAberto] = useState(false);
+  const [confirmarLimparLotes, setConfirmarLimparLotes] = useState(false);
 
   const projetoId = atual?.id ?? null;
   const {
@@ -37,6 +40,17 @@ export default function Home() {
     queryKey: ["lotes", projetoId],
     queryFn: () => apiGet<LoteComNotas[]>(`/lotes?projeto_id=${projetoId}`),
     enabled: projetoId !== null,
+  });
+
+  const limparTodosLotes = useMutation({
+    mutationFn: (id: string) => apiDelete(`/projetos/${id}/lotes`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["lotes"] });
+      queryClient.invalidateQueries({ queryKey: ["projetos"] });
+      setConfirmarLimparLotes(false);
+      toast.success("Todos os lotes do projeto foram apagados");
+    },
+    onError: () => toast.error("Não foi possível limpar os lotes"),
   });
 
   const exemplo = useMutation({
@@ -143,6 +157,16 @@ export default function Home() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {lista.length > 0 && (
+                <Button
+                  variant="destructive"
+                  onClick={() => setConfirmarLimparLotes(true)}
+                  disabled={limparTodosLotes.isPending}
+                  data-testid="clear-all-lotes-button"
+                >
+                  <Trash2 className="size-4" /> Limpar todos os lotes
+                </Button>
+              )}
               {vazio && (
                 <Button
                   variant="outline"
@@ -197,7 +221,7 @@ export default function Home() {
           <EmptyState
             testId="empty-state"
             title="Nenhum lote neste projeto"
-            text="Crie um lote com o nome da empresa e a alíquota de IRRF, depois cadastre as notas. Ao final, exporte em Excel ou PDF, ou imprima."
+            text="Crie um lote com o empenho e escolha se haverá retenção de IRRF. Depois, cadastre as notas e exporte em Excel ou PDF, ou imprima."
           >
             <Button onClick={openNovoLote} data-testid="empty-state-new-batch-button">
               <Plus className="size-4" /> Criar primeiro lote
@@ -231,6 +255,23 @@ export default function Home() {
       {projetoId && (
         <LoteDialog open={dialogOpen} onOpenChange={setDialogOpen} lote={editing} projetoId={projetoId} />
       )}
+
+      <ConfirmDialog
+        open={confirmarLimparLotes}
+        onOpenChange={setConfirmarLimparLotes}
+        title="Limpar todos os lotes deste projeto?"
+        description={
+          <>
+            Esta ação apagará permanentemente os <strong>{lista.length} lotes</strong> e as{" "}
+            <strong>{qtdNotas} notas fiscais</strong> do projeto "{atual?.nome}". O projeto será
+            mantido, mas não será possível recuperar os dados apagados.
+          </>
+        }
+        confirmLabel="Sim, limpar todos os lotes"
+        onConfirm={() => projetoId && limparTodosLotes.mutate(projetoId)}
+        pending={limparTodosLotes.isPending}
+        testId="confirm-limpar-todos-lotes"
+      />
     </div>
   );
 }

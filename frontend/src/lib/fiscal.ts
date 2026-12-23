@@ -34,6 +34,7 @@ export interface Lote {
   projeto_id: string;
   titulo: string;
   aliquota: number;
+  sem_irrf: boolean;
   data: string; // ISO "YYYY-MM-DD" — default for new notes; PATCH applies it to every note
   criado_em: string;
 }

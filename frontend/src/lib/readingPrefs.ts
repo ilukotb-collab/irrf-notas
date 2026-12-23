@@ -1,14 +1,16 @@
-// Reading preferences (font family + text size). Purely visual, per-browser: stored in
+// Reading preferences (font, text size, contrast and theme). Stored per browser in
 // localStorage and applied as data-* attributes on <html>, which index.css maps to fonts.
 
 export type FontChoice = "padrao" | "legivel" | "classica" | "serifada";
 export type SizeChoice = "normal" | "grande" | "extra";
 export type ContrastChoice = "normal" | "alto";
+export type ThemeChoice = "claro" | "preto";
 
 export interface ReadingPrefs {
   font: FontChoice;
   size: SizeChoice;
   contrast: ContrastChoice;
+  theme: ThemeChoice;
 }
 
 export const FONT_OPTIONS: { value: FontChoice; label: string; hint: string }[] = [
@@ -29,8 +31,13 @@ export const CONTRAST_OPTIONS: { value: ContrastChoice; label: string }[] = [
   { value: "alto", label: "Alto contraste" },
 ];
 
+export const THEME_OPTIONS: { value: ThemeChoice; label: string; hint: string }[] = [
+  { value: "claro", label: "Claro", hint: "Fundo claro tradicional" },
+  { value: "preto", label: "Preto", hint: "Fundo preto e superfícies escuras" },
+];
+
 const KEY = "notas-reading-prefs";
-const DEFAULTS: ReadingPrefs = { font: "padrao", size: "normal", contrast: "normal" };
+const DEFAULTS: ReadingPrefs = { font: "padrao", size: "normal", contrast: "normal", theme: "claro" };
 
 export function loadReadingPrefs(): ReadingPrefs {
   try {
@@ -42,7 +49,10 @@ export function loadReadingPrefs(): ReadingPrefs {
     const contrast = CONTRAST_OPTIONS.some((o) => o.value === parsed.contrast)
       ? parsed.contrast!
       : DEFAULTS.contrast;
-    return { font, size, contrast };
+    const theme = THEME_OPTIONS.some((o) => o.value === parsed.theme)
+      ? parsed.theme!
+      : DEFAULTS.theme;
+    return { font, size, contrast, theme };
   } catch {
     return DEFAULTS;
   }
@@ -52,6 +62,8 @@ export function applyReadingPrefs(prefs: ReadingPrefs): void {
   document.documentElement.dataset.font = prefs.font;
   document.documentElement.dataset.size = prefs.size;
   document.documentElement.dataset.contrast = prefs.contrast;
+  document.documentElement.dataset.theme = prefs.theme;
+  document.documentElement.classList.toggle("dark", prefs.theme === "preto");
 }
 
 export function saveReadingPrefs(prefs: ReadingPrefs): void {

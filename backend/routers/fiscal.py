@@ -24,7 +24,7 @@ router = APIRouter()
 def to_nota_out(doc: dict, lote: Lote) -> NotaOut:
     """Resolve date (own or lote's) and IRRF/líquido for one stored nota."""
     nota = Nota(**{k: v for k, v in doc.items() if k in Nota.model_fields})
-    irrf = compute_irrf(nota.valor_bruto, lote.aliquota, nota.irrf_manual)
+    irrf = compute_irrf(nota.valor_bruto, lote.aliquota, nota.irrf_manual, lote.sem_irrf)
     return NotaOut(
         **nota.model_dump(exclude={"data"}),
         data=nota.data or lote.data,

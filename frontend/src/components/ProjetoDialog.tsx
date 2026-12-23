@@ -67,14 +67,14 @@ export default function ProjetoDialog({ open, onOpenChange, projeto, onCreated }
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2 py-2">
-          <Label htmlFor="projeto-nome">Nome do projeto</Label>
+          <Label htmlFor="projeto-nome">Nome da Empresa</Label>
           <Input
             id="projeto-nome"
             data-testid="input-projeto-nome"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submit()}
-            placeholder="Ex.: Fechamento Dezembro 2026"
+            placeholder="Ex.: Empresa Alpha Ltda"
             autoFocus
           />
         </div>

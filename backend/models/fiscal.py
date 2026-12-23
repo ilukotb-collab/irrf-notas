@@ -72,13 +72,15 @@ class ProjetoResumo(Projeto):
 class LoteCreate(BaseModel):
     projeto_id: str
     titulo: str = Field(min_length=1)
-    aliquota: float = Field(ge=0, le=100)
+    aliquota: float = Field(default=0, ge=0, le=100)
+    sem_irrf: bool = False
     data: str = Field(default_factory=lambda: today_iso())  # ISO "YYYY-MM-DD", shared by all notes
 
 
 class LoteUpdate(BaseModel):
     titulo: Optional[str] = Field(default=None, min_length=1)
     aliquota: Optional[float] = Field(default=None, ge=0, le=100)
+    sem_irrf: Optional[bool] = None
     data: Optional[str] = None
 
 
@@ -87,6 +89,7 @@ class Lote(BaseModel):
     projeto_id: str
     titulo: str
     aliquota: float
+    sem_irrf: bool = False
     data: str = Field(default_factory=lambda: today_iso())
     criado_em: datetime = Field(default_factory=_now_utc)
 
@@ -95,8 +98,15 @@ class LoteComNotas(Lote):
     notas: list[NotaOut] = Field(default_factory=list)
 
 
-def compute_irrf(valor_bruto: float, aliquota: float, irrf_manual: Optional[float]) -> float:
-    """IRRF = manual override when given, else valor bruto * aliquota%, rounded to cents."""
+def compute_irrf(
+    valor_bruto: float,
+    aliquota: float,
+    irrf_manual: Optional[float],
+    sem_irrf: bool = False,
+) -> float:
+    """Return zero for IRRF-exempt batches, otherwise use manual or percentage calculation."""
+    if sem_irrf:
+        return 0.0
     if irrf_manual is not None:
         return round(irrf_manual, 2)
     return round(valor_bruto * (aliquota / 100.0), 2)

@@ -67,6 +67,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
   const [numero, setNumero] = useState("");
   const [data, setData] = useState(lote.data);
   const [valorStr, setValorStr] = useState("");
+  const semIRRF = lote.sem_irrf === true;
   const [irrfStr, setIrrfStr] = useState("");
   // Both unchecked by default (user's choice)
   const [herdarData, setHerdarData] = useState(false);
@@ -172,8 +173,8 @@ export default function LoteCard({ lote, onEdit }: Props) {
       toast.error("Informe um valor bruto válido (ex.: 400,40)");
       return;
     }
-    const irrfManual = irrfStr.trim() ? parseBRL(irrfStr) : null;
-    if (irrfStr.trim() && irrfManual === null) {
+    const irrfManual = semIRRF ? null : irrfStr.trim() ? parseBRL(irrfStr) : null;
+    if (!semIRRF && irrfStr.trim() && irrfManual === null) {
       toast.error("Valor de IRRF manual inválido");
       return;
     }
@@ -211,8 +212,8 @@ export default function LoteCard({ lote, onEdit }: Props) {
       toast.error("Informe um valor bruto válido (ex.: 400,40)");
       return;
     }
-    const irrfManual = edit.irrfStr.trim() ? parseBRL(edit.irrfStr) : null;
-    if (edit.irrfStr.trim() && irrfManual === null) {
+    const irrfManual = semIRRF ? null : edit.irrfStr.trim() ? parseBRL(edit.irrfStr) : null;
+    if (!semIRRF && edit.irrfStr.trim() && irrfManual === null) {
       toast.error("Valor de IRRF manual inválido");
       return;
     }
@@ -237,10 +238,13 @@ export default function LoteCard({ lote, onEdit }: Props) {
   const previewValor = parseBRL(valorStr);
   const previewManual = irrfStr.trim() ? parseBRL(irrfStr) : null;
   const preview =
-    previewValor !== null && previewValor > 0 && (!irrfStr.trim() || previewManual !== null)
+    previewValor !== null &&
+    previewValor > 0 &&
+    (semIRRF || !irrfStr.trim() || previewManual !== null)
       ? (() => {
-          const irrf =
-            previewManual ?? Math.round(previewValor * lote.aliquota) / 100;
+          const irrf = semIRRF
+            ? 0
+            : previewManual ?? Math.round(previewValor * lote.aliquota) / 100;
           return { bruto: previewValor, irrf, liquido: Math.round((previewValor - irrf) * 100) / 100 };
         })()
       : null;
@@ -255,7 +259,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
         <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-[#059669]" />
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#047857]">
-            Empresa
+            Empenho
           </p>
           <h2
             className="truncate font-heading text-xl font-semibold tracking-tight text-[#0F172A]"
@@ -285,7 +289,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
           className="bg-white font-mono text-[#065F46] ring-1 ring-[#A7F3D0]"
           data-testid="lote-aliquota-badge"
         >
-          IRRF {fmtPct(lote.aliquota)}
+          {semIRRF ? "Sem IRRF" : `IRRF ${fmtPct(lote.aliquota)}`}
         </Badge>
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -401,7 +405,6 @@ export default function LoteCard({ lote, onEdit }: Props) {
             value={numero}
             onChange={(e) => setNumero(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submitNota()}
-            placeholder="3125"
             className="h-8 bg-white font-mono"
           />
         </div>
@@ -435,29 +438,30 @@ export default function LoteCard({ lote, onEdit }: Props) {
             value={valorStr}
             onChange={(e) => setValorStr(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submitNota()}
-            placeholder="400,40"
             inputMode="decimal"
             className="h-8 bg-white text-right font-mono"
           />
         </div>
-        <div className="flex w-36 flex-col gap-1">
-          <label
-            htmlFor={`nota-irrf-${lote.id}`}
-            className="text-xs font-medium text-[#475569]"
-          >
-            IRRF manual (opcional)
-          </label>
-          <Input
-            id={`nota-irrf-${lote.id}`}
-            data-testid={`input-irrf-manual-${lote.id}`}
-            value={irrfStr}
-            onChange={(e) => setIrrfStr(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submitNota()}
-            placeholder="automático"
-            inputMode="decimal"
-            className="h-8 bg-white text-right font-mono"
-          />
-        </div>
+        {!semIRRF && (
+          <div className="flex w-36 flex-col gap-1">
+            <label
+              htmlFor={`nota-irrf-${lote.id}`}
+              className="text-xs font-medium text-[#475569]"
+            >
+              IRRF manual (opcional)
+            </label>
+            <Input
+              id={`nota-irrf-${lote.id}`}
+              data-testid={`input-irrf-manual-${lote.id}`}
+              value={irrfStr}
+              onChange={(e) => setIrrfStr(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && submitNota()}
+              placeholder="automático"
+              inputMode="decimal"
+              className="h-8 bg-white text-right font-mono"
+            />
+          </div>
+        )}
         <Button
           size="sm"
           onClick={submitNota}
@@ -567,16 +571,20 @@ export default function LoteCard({ lote, onEdit }: Props) {
                       />
                     </TableCell>
                     <TableCell className="py-2 text-right">
-                      <Input
-                        value={edit.irrfStr}
-                        onChange={(e) => setEdit({ ...edit, irrfStr: e.target.value })}
-                        onKeyDown={(e) => e.key === "Enter" && submitEdit(nota.id)}
-                        placeholder="automático"
-                        className="ml-auto h-7 w-28 bg-white text-right font-mono"
-                        inputMode="decimal"
-                        aria-label="IRRF manual"
-                        data-testid={`edit-irrf-${nota.id}`}
-                      />
+                      {semIRRF ? (
+                        <span className="text-xs text-[#64748B]">Sem IRRF</span>
+                      ) : (
+                        <Input
+                          value={edit.irrfStr}
+                          onChange={(e) => setEdit({ ...edit, irrfStr: e.target.value })}
+                          onKeyDown={(e) => e.key === "Enter" && submitEdit(nota.id)}
+                          placeholder="automático"
+                          className="ml-auto h-7 w-28 bg-white text-right font-mono"
+                          inputMode="decimal"
+                          aria-label="IRRF manual"
+                          data-testid={`edit-irrf-${nota.id}`}
+                        />
+                      )}
                     </TableCell>
                     <TableCell className="py-2 text-right font-mono text-sm text-[#94A3B8]">
                       —
@@ -633,7 +641,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
                     </TableCell>
                     <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
                       {fmtBRL(nota.irrf)}
-                      {nota.irrf_manual !== null && (
+                      {!semIRRF && nota.irrf_manual !== null && (
                         <Badge className="ml-2 bg-[#FEF3C7] text-[10px] text-[#92400E]">
                           manual
                         </Badge>

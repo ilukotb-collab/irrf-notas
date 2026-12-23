@@ -61,6 +61,16 @@ async def rename_projeto(projeto_id: str, input: ProjetoUpdate) -> Projeto:
     return await get_projeto_or_404(projeto_id)
 
 
+@router.delete("/projetos/{projeto_id}/lotes", status_code=204)
+async def delete_all_lotes(projeto_id: str) -> None:
+    """Remove all lotes and their notes from one project, keeping the project itself."""
+    await get_projeto_or_404(projeto_id)
+    lote_ids = [lote["id"] async for lote in db.lotes.find({"projeto_id": projeto_id}, {"id": 1})]
+    if lote_ids:
+        await db.notas.delete_many({"lote_id": {"$in": lote_ids}})
+    await db.lotes.delete_many({"projeto_id": projeto_id})
+
+
 @router.delete("/projetos/{projeto_id}", status_code=204)
 async def delete_projeto(projeto_id: str) -> None:
     """Explicit user action (confirmed in the UI): removes the project, its lotes and their notes."""

@@ -96,7 +96,8 @@ async def export_excel(projeto_id: str = Query(...)) -> StreamingResponse:
         bruto, irrf, liquido = _totais(lote)
 
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
-        c = ws.cell(row=row, column=1, value=f"{lote.titulo}   ·   alíquota IRRF {_pct(lote.aliquota)}")
+        info_irrf = "sem retenção de IRRF" if lote.sem_irrf else f"alíquota IRRF {_pct(lote.aliquota)}"
+        c = ws.cell(row=row, column=1, value=f"{lote.titulo}   ·   {info_irrf}")
         c.font = Font(bold=True, size=12, color=EMERALD)
         c.border = Border(bottom=Side(style="medium", color=EMERALD))
         row += 1
@@ -286,11 +287,12 @@ async def export_pdf(projeto_id: str = Query(...)) -> StreamingResponse:
             )
         )
 
+        info_irrf = "Sem retenção de IRRF" if lote.sem_irrf else f"Alíquota IRRF {_pct(lote.aliquota)}"
         story.append(
             KeepTogether(
                 [
                     Paragraph(lote.titulo, h2),
-                    Paragraph(f"Alíquota IRRF {_pct(lote.aliquota)}  ·  {qtd} {'nota' if qtd == 1 else 'notas'}", meta),
+                    Paragraph(f"{info_irrf}  ·  {qtd} {'nota' if qtd == 1 else 'notas'}", meta),
                     table,
                 ]
             )
