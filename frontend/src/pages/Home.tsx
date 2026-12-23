@@ -4,10 +4,9 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { FileSpreadsheet, FileText, Plus, Printer, Receipt, Sparkles } from "lucide-react";
 import { apiGet, apiPost } from "@/lib/api";
-import { totaisDe, type LoteComNotas } from "@/lib/fiscal";
+import type { LoteComNotas } from "@/lib/fiscal";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
-import GrandSummaryBar from "@/components/GrandSummaryBar";
 import LoteCard from "@/components/LoteCard";
 import LoteDialog from "@/components/LoteDialog";
 
@@ -35,7 +34,6 @@ export default function Home() {
   });
 
   const lista = lotes ?? [];
-  const totais = totaisDe(lista.flatMap((l) => l.notas));
   const vazio = !isPending && !isError && lista.length === 0;
 
   const openNovoLote = () => {
@@ -107,8 +105,6 @@ export default function Home() {
       </header>
 
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
-        <GrandSummaryBar totais={totais} qtdLotes={lista.length} />
-
         {isError && (
           <div
             className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"

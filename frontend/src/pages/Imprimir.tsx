@@ -21,7 +21,6 @@ export default function Imprimir() {
   });
 
   const lista = lotes ?? [];
-  const totais = totaisDe(lista.flatMap((l) => l.notas));
   const emitidoEm = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
   return (
@@ -71,7 +70,7 @@ export default function Imprimir() {
                 <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">
                   Titulo — {lote.titulo}{" "}
                   <span className="font-normal normal-case">
-                    (alíquota IRRF {fmtPct(lote.aliquota)})
+                    (data {fmtDataBR(lote.data)} · alíquota IRRF {fmtPct(lote.aliquota)})
                   </span>
                 </h2>
                 <Table className="text-xs">
@@ -95,7 +94,7 @@ export default function Imprimir() {
                     {lote.notas.map((nota) => (
                       <tr key={nota.id} className="border-b border-[#333333]">
                         <TableCell className="border border-[#333333] py-1.5 font-mono">
-                          {nota.numero} | {fmtDataBR(nota.data)}
+                          {nota.numero} | {fmtDataBR(lote.data)}
                         </TableCell>
                         <TableCell className="border border-[#333333] py-1.5 text-right font-mono tabular-nums">
                           {fmtBRL(nota.valor_bruto)}
@@ -128,34 +127,6 @@ export default function Imprimir() {
             );
           })}
         </div>
-
-        {lista.length > 0 && (
-          <div className="mt-8 border-2 border-black bg-[#F1F5F9] p-3">
-            <h2 className="mb-2 text-center text-sm font-bold uppercase tracking-wide">
-              Totais Gerais
-            </h2>
-            <div className="grid grid-cols-3 gap-3 text-center font-mono text-sm font-bold tabular-nums">
-              <div>
-                <p className="text-[10px] font-normal uppercase text-[#333333]">
-                  Valor Bruto Total
-                </p>
-                <p data-testid="print-grand-bruto">{fmtBRL(totais.bruto)}</p>
-              </div>
-              <div>
-                <p className="text-[10px] font-normal uppercase text-[#333333]">
-                  Valor do IRRF Total
-                </p>
-                <p data-testid="print-grand-irrf">{fmtBRL(totais.irrf)}</p>
-              </div>
-              <div>
-                <p className="text-[10px] font-normal uppercase text-[#333333]">
-                  Valor Líquido Total
-                </p>
-                <p data-testid="print-grand-liquido">{fmtBRL(totais.liquido)}</p>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

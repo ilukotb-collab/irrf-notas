@@ -5,7 +5,6 @@ export interface Nota {
   id: string;
   lote_id: string;
   numero: string;
-  data: string; // ISO "YYYY-MM-DD"
   valor_bruto: number;
   irrf_manual: number | null;
   criado_em: string;
@@ -21,6 +20,7 @@ export interface Lote {
   id: string;
   titulo: string;
   aliquota: number;
+  data: string; // ISO "YYYY-MM-DD" — shared by every note in the lote
   criado_em: string;
 }
 

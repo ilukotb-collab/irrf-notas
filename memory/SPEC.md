@@ -4,24 +4,28 @@ App pessoal (sem login) em pt-BR para cadastrar notas fiscais em lotes, calcular
 IRRF por nota e totais, e exportar Excel/PDF / imprimir todos os lotes na mesma página.
 
 ## Data model (Mongo, DB `app`)
-- `lotes`: `{ id (uuid str), titulo (nome da empresa), aliquota (% IRRF padrão), criado_em }`
-- `notas`: `{ id, lote_id, numero (str), data (ISO "YYYY-MM-DD"), valor_bruto, irrf_manual (float|null), criado_em }`
+- `lotes`: `{ id (uuid str), titulo (nome da empresa), aliquota (% IRRF padrão), data (ISO "YYYY-MM-DD" — herdada por todas as notas do lote), criado_em }`
+- `notas`: `{ id, lote_id, numero (str), valor_bruto, irrf_manual (float|null), criado_em }` — sem data própria; a data exibida é sempre a do lote
 - IRRF da nota = `irrf_manual` se definido, senão `round(valor_bruto * aliquota/100, 2)`;
   `valor_liquido = valor_bruto - irrf`.
+- Não existe total geral entre lotes — totais apenas por lote (tela, impressão, Excel e PDF).
 
 ## API (todos sob /api)
 - `GET /lotes` → lista de lotes com notas embutidas (cada nota com `aliquota`, `irrf`, `valor_liquido`)
-- `POST /lotes {titulo, aliquota}` · `PATCH /lotes/{id}` · `DELETE /lotes/{id}` (exclui notas do lote)
-- `POST /lotes/{id}/notas {numero, data, valor_bruto, irrf_manual?}` · `PATCH /notas/{id}` · `DELETE /notas/{id}`
-- `POST /lotes/exemplo` → cria lote "Exemplo — Prestação de Serviços" (alíquota 0,24%, 20 notas, idempotente por título)
-- `GET /api/export/excel` → .xlsx (openpyxl), todos os lotes empilhados + totais gerais
-- `GET /api/export/pdf` → .pdf (reportlab), todos os lotes na mesma página + totais gerais
+- `POST /lotes {titulo, aliquota, data?}` (data default = hoje, servidor) · `PATCH /lotes/{id} {titulo?, aliquota?, data?}` · `DELETE /lotes/{id}` (exclui notas do lote)
+- `POST /lotes/{id}/notas {numero, valor_bruto, irrf_manual?}` · `PATCH /notas/{id} {numero?, valor_bruto?, irrf_manual?}` (null limpa o IRRF manual) · `DELETE /notas/{id}`
+- `POST /lotes/exemplo` → cria lote "Exemplo — Prestação de Serviços" (0,24%, 20 notas, data 22/12/2024, idempotente por título)
+- `GET /api/export/excel` → .xlsx (openpyxl), todos os lotes empilhados + totais por lote
+- `GET /api/export/pdf` → .pdf (reportlab), todos os lotes na mesma página + totais por lote
 
 ## Frontend (portas: frontend 3000, backend 8001)
 - `/` — workspace: barra de comandos (Novo lote, Carregar exemplo, Exportar Excel/PDF, Imprimir),
-  resumo geral (lotes, notas, bruto, IRRF, líquido), cards de lote com tabela estilo planilha
-  (Nota e Data | VALOR BRUTO | IRRF | VALOR LÍQUIDO + totais do lote), entrada rápida de nota
-  (nº, data, valor bruto, IRRF manual opcional), exclusão de nota/lote, edição de lote (título/alíquota).
-- `/impressao` — visão de impressão limpa com todos os lotes + totais gerais, botão window.print().
+  cards de lote com **campo "Data do lote" no cabeçalho** (todas as notas herdam; mudar atualiza a coluna
+  de todas), tabela estilo planilha (Nota e Data | VALOR BRUTO | IRRF | VALOR LÍQUIDO + totais do lote),
+  entrada rápida de nota (nº, valor bruto, IRRF manual opcional — sem campo de data),
+  **edição inline de nota** (lápis: nº, valor, IRRF manual; Enter salva), exclusão de nota/lote,
+  edição de lote (título/alíquota).
+- `/impressao` — visão de impressão limpa com todos os lotes (data do lote no cabeçalho de cada tabela)
+  e totais por lote, botão window.print().
 - Sem credenciais — app sem autenticação.
 - Dados de exemplo: lote "Exemplo — Prestação de Serviços" (0,24%) pode ser carregado pelo botão.

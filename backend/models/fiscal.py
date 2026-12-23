@@ -6,6 +6,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from lib.dates import today_iso
+
 
 def _uuid() -> str:
     return str(uuid.uuid4())
@@ -17,14 +19,12 @@ def _now_utc() -> datetime:
 
 class NotaCreate(BaseModel):
     numero: str
-    data: str  # ISO date "YYYY-MM-DD"
     valor_bruto: float = Field(ge=0)
     irrf_manual: Optional[float] = Field(default=None, ge=0)
 
 
 class NotaUpdate(BaseModel):
     numero: Optional[str] = None
-    data: Optional[str] = None
     valor_bruto: Optional[float] = Field(default=None, ge=0)
     irrf_manual: Optional[float] = Field(default=None, ge=0)
 
@@ -33,7 +33,6 @@ class Nota(BaseModel):
     id: str = Field(default_factory=_uuid)
     lote_id: str
     numero: str
-    data: str
     valor_bruto: float
     irrf_manual: Optional[float] = None
     criado_em: datetime = Field(default_factory=_now_utc)
@@ -50,17 +49,20 @@ class NotaOut(Nota):
 class LoteCreate(BaseModel):
     titulo: str = Field(min_length=1)
     aliquota: float = Field(ge=0, le=100)
+    data: str = Field(default_factory=lambda: today_iso())  # ISO "YYYY-MM-DD", shared by all notes
 
 
 class LoteUpdate(BaseModel):
     titulo: Optional[str] = Field(default=None, min_length=1)
     aliquota: Optional[float] = Field(default=None, ge=0, le=100)
+    data: Optional[str] = None
 
 
 class Lote(BaseModel):
     id: str = Field(default_factory=_uuid)
     titulo: str
     aliquota: float
+    data: str = Field(default_factory=lambda: today_iso())
     criado_em: datetime = Field(default_factory=_now_utc)
 
 

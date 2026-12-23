@@ -96,7 +96,7 @@ async def export_excel() -> StreamingResponse:
         row += 1
 
         for nota in notas:
-            ws.cell(row=row, column=1, value=f"{nota.numero} | {_fmt_date(nota.data)}").border = border
+            ws.cell(row=row, column=1, value=f"{nota.numero} | {_fmt_date(lote.data)}").border = border
             c = ws.cell(row=row, column=2, value=round(nota.valor_bruto, 2))
             c.number_format = MONEY_FMT
             c.border = border
@@ -120,25 +120,6 @@ async def export_excel() -> StreamingResponse:
             if col > 1:
                 c.number_format = MONEY_FMT
         row += 2
-
-    # Grand totals
-    g_bruto = round(sum(n.valor_bruto for _, ns in lotes for n in ns), 2)
-    g_irrf = round(sum(n.irrf for _, ns in lotes for n in ns), 2)
-    g_liq = round(sum(n.valor_liquido for _, ns in lotes for n in ns), 2)
-    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
-    c = ws.cell(row=row, column=1, value="TOTAIS GERAIS")
-    c.font = Font(bold=True, color="F8FAFC")
-    c.fill = dark
-    c.alignment = center
-    row += 1
-    for col, value in enumerate(["Valor Bruto Total", g_bruto, "Valor do IRRF Total", g_liq], 1):
-        c = ws.cell(row=row, column=col, value=value)
-        c.font = Font(bold=True)
-        c.fill = totals_fill
-        c.border = border
-        if col in (2, 4):
-            c.number_format = MONEY_FMT
-    ws.cell(row=row, column=3, value=g_irrf).number_format = MONEY_FMT
 
     for col, width in zip(range(1, 5), [26, 18, 16, 20]):
         ws.column_dimensions[get_column_letter(col)].width = width
@@ -194,7 +175,7 @@ async def export_pdf() -> StreamingResponse:
         for n in notas:
             data.append(
                 [
-                    f"{n.numero} | {_fmt_date(n.data)}",
+                    f"{n.numero} | {_fmt_date(lote.data)}",
                     _brl(n.valor_bruto),
                     _brl(n.irrf),
                     _brl(n.valor_liquido),
@@ -243,32 +224,6 @@ async def export_pdf() -> StreamingResponse:
         )
         story.append(table)
         story.append(Spacer(1, 4 * mm))
-
-    g_bruto = sum(n.valor_bruto for _, ns in lotes for n in ns)
-    g_irrf = sum(n.irrf for _, ns in lotes for n in ns)
-    g_liq = sum(n.valor_liquido for _, ns in lotes for n in ns)
-    grand = Table(
-        [
-            ["", "Valor Bruto Total", "Valor do IRRF Total", "Valor Líquido Total"],
-            ["", _brl(round(g_bruto, 2)), _brl(round(g_irrf, 2)), _brl(round(g_liq, 2))],
-        ],
-        colWidths=[42 * mm, 45 * mm, 40 * mm, 43 * mm],
-    )
-    grand.setStyle(
-        TableStyle(
-            [
-                ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#0F172A")),
-                ("TEXTCOLOR", (0, 0), (-1, -1), colors.white),
-                ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-            ]
-        )
-    )
-    story.append(Spacer(1, 4 * mm))
-    story.append(grand)
 
     doc.build(story)
     buf.seek(0)

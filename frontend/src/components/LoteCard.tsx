@@ -3,12 +3,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import {
+  Check,
   MoreVertical,
   Pencil,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
-import { apiDelete, apiPost } from "@/lib/api";
+import { apiDelete, apiPatch, apiPost } from "@/lib/api";
 import {
   fmtBRL,
   fmtDataBR,
@@ -40,22 +42,25 @@ interface Props {
   onEdit: (lote: LoteComNotas) => void;
 }
 
+interface EditState {
+  numero: string;
+  valorStr: string;
+  irrfStr: string;
+}
+
 export default function LoteCard({ lote, onEdit }: Props) {
   const queryClient = useQueryClient();
   const [numero, setNumero] = useState("");
-  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
   const [valorStr, setValorStr] = useState("");
   const [irrfStr, setIrrfStr] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [edit, setEdit] = useState<EditState>({ numero: "", valorStr: "", irrfStr: "" });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["lotes"] });
 
   const addNota = useMutation({
-    mutationFn: (body: {
-      numero: string;
-      data: string;
-      valor_bruto: number;
-      irrf_manual: number | null;
-    }) => apiPost(`/lotes/${lote.id}/notas`, body),
+    mutationFn: (body: { numero: string; valor_bruto: number; irrf_manual: number | null }) =>
+      apiPost(`/lotes/${lote.id}/notas`, body),
     onSuccess: () => {
       invalidate();
       setNumero("");
@@ -64,6 +69,31 @@ export default function LoteCard({ lote, onEdit }: Props) {
       toast.success("Nota fiscal adicionada");
     },
     onError: () => toast.error("Não foi possível adicionar a nota"),
+  });
+
+  const updateNota = useMutation({
+    mutationFn: ({
+      notaId,
+      body,
+    }: {
+      notaId: string;
+      body: { numero?: string; valor_bruto?: number; irrf_manual?: number | null };
+    }) => apiPatch(`/notas/${notaId}`, body),
+    onSuccess: () => {
+      invalidate();
+      setEditingId(null);
+      toast.success("Nota atualizada");
+    },
+    onError: () => toast.error("Não foi possível atualizar a nota"),
+  });
+
+  const updateLote = useMutation({
+    mutationFn: (body: { data: string }) => apiPatch(`/lotes/${lote.id}`, body),
+    onSuccess: () => {
+      invalidate();
+      toast.success("Data do lote atualizada — todas as notas herdam a nova data");
+    },
+    onError: () => toast.error("Não foi possível atualizar a data do lote"),
   });
 
   const deleteNota = useMutation({
@@ -90,10 +120,6 @@ export default function LoteCard({ lote, onEdit }: Props) {
       toast.error("Informe o número da nota");
       return;
     }
-    if (!data) {
-      toast.error("Informe a data da nota");
-      return;
-    }
     if (valor === null || valor <= 0) {
       toast.error("Informe um valor bruto válido (ex.: 400,40)");
       return;
@@ -105,9 +131,40 @@ export default function LoteCard({ lote, onEdit }: Props) {
     }
     addNota.mutate({
       numero: numero.trim(),
-      data,
       valor_bruto: valor,
       irrf_manual: irrfManual,
+    });
+  };
+
+  const startEdit = (notaId: string) => {
+    const nota = lote.notas.find((n) => n.id === notaId);
+    if (!nota) return;
+    setEditingId(notaId);
+    setEdit({
+      numero: nota.numero,
+      valorStr: nota.valor_bruto.toFixed(2).replace(".", ","),
+      irrfStr: nota.irrf_manual === null ? "" : nota.irrf_manual.toFixed(2).replace(".", ","),
+    });
+  };
+
+  const submitEdit = (notaId: string) => {
+    const valor = parseBRL(edit.valorStr);
+    if (!edit.numero.trim()) {
+      toast.error("Informe o número da nota");
+      return;
+    }
+    if (valor === null || valor <= 0) {
+      toast.error("Informe um valor bruto válido (ex.: 400,40)");
+      return;
+    }
+    const irrfManual = edit.irrfStr.trim() ? parseBRL(edit.irrfStr) : null;
+    if (edit.irrfStr.trim() && irrfManual === null) {
+      toast.error("Valor de IRRF manual inválido");
+      return;
+    }
+    updateNota.mutate({
+      notaId,
+      body: { numero: edit.numero.trim(), valor_bruto: valor, irrf_manual: irrfManual },
     });
   };
 
@@ -130,6 +187,22 @@ export default function LoteCard({ lote, onEdit }: Props) {
           >
             {lote.titulo}
           </h2>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={`lote-data-${lote.id}`}
+            className="text-[11px] font-semibold uppercase tracking-wider text-[#047857]"
+          >
+            Data do lote
+          </label>
+          <Input
+            id={`lote-data-${lote.id}`}
+            data-testid={`input-lote-data-${lote.id}`}
+            type="date"
+            value={lote.data}
+            onChange={(e) => e.target.value && updateLote.mutate({ data: e.target.value })}
+            className="h-8 w-40 bg-white font-mono"
+          />
         </div>
         <Badge
           className="bg-white font-mono text-[#065F46] ring-1 ring-[#A7F3D0]"
@@ -169,7 +242,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
         </DropdownMenu>
       </div>
 
-      {/* Quick add row */}
+      {/* Quick add row — notes inherit the lote date automatically */}
       <div className="flex flex-wrap items-end gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
         <div className="flex w-28 flex-col gap-1">
           <label
@@ -185,22 +258,6 @@ export default function LoteCard({ lote, onEdit }: Props) {
             onChange={(e) => setNumero(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submitNota()}
             placeholder="3125"
-            className="h-8 bg-white font-mono"
-          />
-        </div>
-        <div className="flex w-40 flex-col gap-1">
-          <label
-            htmlFor={`nota-data-${lote.id}`}
-            className="text-xs font-medium text-[#475569]"
-          >
-            Data
-          </label>
-          <Input
-            id={`nota-data-${lote.id}`}
-            data-testid={`input-data-nota-${lote.id}`}
-            type="date"
-            value={data}
-            onChange={(e) => setData(e.target.value)}
             className="h-8 bg-white font-mono"
           />
         </div>
@@ -265,7 +322,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
               <TableHead className="bg-[#0F172A] text-right text-[#F8FAFC]">
                 VALOR LÍQUIDO
               </TableHead>
-              <TableHead className="w-12 bg-[#0F172A]" aria-label="Ações" />
+              <TableHead className="w-20 bg-[#0F172A]" aria-label="Ações" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -280,50 +337,135 @@ export default function LoteCard({ lote, onEdit }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              lote.notas.map((nota) => (
-                <motion.tr
-                  key={nota.id}
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.18 }}
-                  className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC]"
-                  data-testid={`nota-row-${nota.id}`}
-                >
-                  <TableCell className="py-2 pl-3 font-mono text-sm">
-                    {nota.numero}{" "}
-                    <span className="text-[#94A3B8]">| {fmtDataBR(nota.data)}</span>
-                  </TableCell>
-                  <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
-                    {fmtBRL(nota.valor_bruto)}
-                  </TableCell>
-                  <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
-                    {fmtBRL(nota.irrf)}
-                    {nota.irrf_manual !== null && (
-                      <Badge className="ml-2 bg-[#FEF3C7] text-[10px] text-[#92400E]">
-                        manual
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
-                    {fmtBRL(nota.valor_liquido)}
-                  </TableCell>
-                  <TableCell className="py-2 pr-3 text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Excluir nota ${nota.numero}`}
-                      onClick={() => deleteNota.mutate(nota.id)}
-                      disabled={deleteNota.isPending}
-                      data-testid={`delete-nota-button-${nota.id}`}
-                      className="text-[#94A3B8] hover:text-[#B91C1C]"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </TableCell>
-                </motion.tr>
-              ))
+              lote.notas.map((nota) =>
+                editingId === nota.id ? (
+                  <tr
+                    key={nota.id}
+                    className="border-b border-[#E2E8F0] bg-[#ECFDF5]"
+                    data-testid={`nota-edit-row-${nota.id}`}
+                  >
+                    <TableCell className="py-2 pl-3">
+                      <Input
+                        value={edit.numero}
+                        onChange={(e) => setEdit({ ...edit, numero: e.target.value })}
+                        onKeyDown={(e) => e.key === "Enter" && submitEdit(nota.id)}
+                        className="h-7 w-24 bg-white font-mono"
+                        aria-label="Número da nota"
+                        data-testid={`edit-numero-${nota.id}`}
+                      />
+                      <span className="ml-2 font-mono text-sm text-[#475569]">
+                        {fmtDataBR(lote.data)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="py-2 text-right">
+                      <Input
+                        value={edit.valorStr}
+                        onChange={(e) => setEdit({ ...edit, valorStr: e.target.value })}
+                        onKeyDown={(e) => e.key === "Enter" && submitEdit(nota.id)}
+                        className="ml-auto h-7 w-28 bg-white text-right font-mono"
+                        inputMode="decimal"
+                        aria-label="Valor bruto"
+                        data-testid={`edit-valor-${nota.id}`}
+                      />
+                    </TableCell>
+                    <TableCell className="py-2 text-right">
+                      <Input
+                        value={edit.irrfStr}
+                        onChange={(e) => setEdit({ ...edit, irrfStr: e.target.value })}
+                        onKeyDown={(e) => e.key === "Enter" && submitEdit(nota.id)}
+                        placeholder="automático"
+                        className="ml-auto h-7 w-28 bg-white text-right font-mono"
+                        inputMode="decimal"
+                        aria-label="IRRF manual"
+                        data-testid={`edit-irrf-${nota.id}`}
+                      />
+                    </TableCell>
+                    <TableCell className="py-2 text-right font-mono text-sm text-[#94A3B8]">
+                      —
+                    </TableCell>
+                    <TableCell className="py-2 pr-3 text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Salvar nota"
+                          onClick={() => submitEdit(nota.id)}
+                          disabled={updateNota.isPending}
+                          data-testid={`save-nota-button-${nota.id}`}
+                          className="text-[#059669]"
+                        >
+                          <Check className="size-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Cancelar edição"
+                          onClick={() => setEditingId(null)}
+                          data-testid={`cancel-nota-button-${nota.id}`}
+                          className="text-[#94A3B8]"
+                        >
+                          <X className="size-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </tr>
+                ) : (
+                  <motion.tr
+                    key={nota.id}
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.18 }}
+                    className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                    data-testid={`nota-row-${nota.id}`}
+                  >
+                    <TableCell className="py-2 pl-3 font-mono text-sm">
+                      {nota.numero}{" "}
+                      <span className="text-[#94A3B8]">| {fmtDataBR(lote.data)}</span>
+                    </TableCell>
+                    <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
+                      {fmtBRL(nota.valor_bruto)}
+                    </TableCell>
+                    <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
+                      {fmtBRL(nota.irrf)}
+                      {nota.irrf_manual !== null && (
+                        <Badge className="ml-2 bg-[#FEF3C7] text-[10px] text-[#92400E]">
+                          manual
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-2 text-right font-mono text-sm tabular-nums">
+                      {fmtBRL(nota.valor_liquido)}
+                    </TableCell>
+                    <TableCell className="py-2 pr-3 text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Editar nota ${nota.numero}`}
+                          onClick={() => startEdit(nota.id)}
+                          data-testid={`edit-nota-button-${nota.id}`}
+                          className="text-[#94A3B8] hover:text-[#059669]"
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Excluir nota ${nota.numero}`}
+                          onClick={() => deleteNota.mutate(nota.id)}
+                          disabled={deleteNota.isPending}
+                          data-testid={`delete-nota-button-${nota.id}`}
+                          className="text-[#94A3B8] hover:text-[#B91C1C]"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </motion.tr>
+                )
+              )
             )}
-            {/* Totals footer */}
+            {/* Totals footer (por lote) */}
             <TableRow className="bg-[#F1F5F9] font-semibold hover:bg-[#F1F5F9]">
               <TableCell className="py-2.5 pl-3 text-sm text-[#334155]">
                 Totais do lote ({totais.qtdNotas} {totais.qtdNotas === 1 ? "nota" : "notas"})

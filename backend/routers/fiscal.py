@@ -95,7 +95,7 @@ async def update_nota(nota_id: str, input: NotaUpdate) -> NotaOut:
     doc = await db.notas.find_one({"id": nota_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Nota não encontrada")
-    updates = {k: v for k, v in input.model_dump(exclude_unset=True).items() if v is not None}
+    updates = input.model_dump(exclude_unset=True)
     if updates:
         await db.notas.update_one({"id": nota_id}, {"$set": updates})
     updated = await db.notas.find_one({"id": nota_id})
