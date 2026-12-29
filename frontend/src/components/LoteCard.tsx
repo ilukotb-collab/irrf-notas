@@ -203,7 +203,7 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
     );
   };
 
-  const submitNota = (permitirDuplicada = false) => {
+  const executarSubmitNota = (permitirDuplicada: boolean) => {
     const valor = parseBRL(valorStr);
     if (!numero.trim()) {
       toast.error("Informe o número da nota");
@@ -241,6 +241,11 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
     });
   };
 
+  // Handlers sem parâmetros para serem compatíveis com o onClick do Base UI.
+  // A confirmação de duplicidade usa uma ação separada que libera o cadastro.
+  const submitNota = () => executarSubmitNota(false);
+  const submitNotaAposConfirmacao = () => executarSubmitNota(true);
+
   const startEdit = (notaId: string) => {
     const nota = lote.notas.find((n) => n.id === notaId);
     if (!nota) return;
@@ -253,7 +258,7 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
     });
   };
 
-  const submitEdit = (notaId: string, permitirDuplicada = false) => {
+  const executarSubmitEdit = (notaId: string, permitirDuplicada: boolean) => {
     const valor = parseBRL(edit.valorStr);
     if (!edit.numero.trim()) {
       toast.error("Informe o número da nota");
@@ -294,6 +299,9 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
       },
     });
   };
+
+  const submitEdit = (notaId: string) => executarSubmitEdit(notaId, false);
+  const submitEditAposConfirmacao = (notaId: string) => executarSubmitEdit(notaId, true);
 
   const totais = totaisDe(lote.notas);
 
@@ -425,8 +433,8 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
         onConfirm={() => {
           const acao = confirmarDuplicidade;
           setConfirmarDuplicidade(null);
-          if (acao?.tipo === "adicionar") submitNota(true);
-          if (acao?.tipo === "editar") submitEdit(acao.notaId, true);
+          if (acao?.tipo === "adicionar") submitNotaAposConfirmacao();
+          if (acao?.tipo === "editar") submitEditAposConfirmacao(acao.notaId);
         }}
         pending={addNota.isPending || updateNota.isPending}
         testId="confirm-nota-duplicada"
