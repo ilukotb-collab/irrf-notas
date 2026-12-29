@@ -246,6 +246,22 @@ html[data-theme="preto"] {
     color: #FAFAFA;
   }
 
+  /* Cartões de lote: gradientes do tema claro não devem vazar para o tema preto. */
+  html[data-theme="preto"] [class*="bg-gradient-to-r"] {
+    background-image: none !important;
+    background-color: #141414 !important;
+  }
+  html[data-theme="preto"] [class*="bg-gradient-to-r"] > [aria-hidden="true"] {
+    background-color: #454545 !important;
+  }
+  html[data-theme="preto"] [data-testid="lote-titulo"] {
+    color: #F5F5F5 !important;
+  }
+  html[data-theme="preto"] [data-testid="lote-card"] {
+    background-color: #141414 !important;
+    border-color: #353535 !important;
+  }
+
   /* Superfícies claras e cartões com cores fixas passam para tons de preto. */
   html[data-theme="preto"] [class*="bg-[#F4F6F8]"],
   html[data-theme="preto"] [class*="bg-[#F8FAFC]"],
@@ -325,16 +341,6 @@ html[data-theme="preto"] {
     border-color: #444444;
   }
 
-  /* O campo Empenho usa fundo claro e texto escuro para facilitar a leitura no tema preto. */
-  html[data-theme="preto"] #lote-titulo {
-    color: #111827 !important;
-    background-color: #FFFFFF !important;
-    border-color: #A3A3A3 !important;
-  }
-  html[data-theme="preto"] #lote-titulo::placeholder {
-    color: #6B7280 !important;
-    opacity: 1;
-  }
   html[data-theme="preto"] input::placeholder,
   html[data-theme="preto"] textarea::placeholder {
     color: #A3A3A3;

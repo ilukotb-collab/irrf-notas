@@ -10,9 +10,8 @@ import {
   Plus,
   Trash2,
   X,
-  AlertTriangle,
 } from "lucide-react";
-import { apiDelete, apiPatch, apiPost } from "@/lib/api";
+import { ApiError, apiDelete, apiPatch, apiPost } from "@/lib/api";
 import {
   fmtBRL,
   fmtDataBR,
@@ -29,14 +28,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import TotaisNotas from "@/components/TotaisNotas";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +50,10 @@ interface Props {
   notasProjeto: NotaOut[];
 }
 
+type AcaoDuplicidade =
+  | { tipo: "adicionar"; numero: string; numeroExistente: string }
+  | { tipo: "editar"; notaId: string; numero: string; numeroExistente: string };
+
 interface EditState {
   numero: string;
   data: string;
@@ -71,6 +66,29 @@ interface NovaNota {
   data: string;
   valor_bruto: number;
   irrf_manual: number | null;
+}
+
+function mensagemErroApi(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    const body = error.body as { detail?: unknown } | null;
+    if (typeof body?.detail === "string" && body.detail.trim()) {
+      return `${fallback}: ${body.detail}`;
+    }
+    if (Array.isArray(body?.detail)) {
+      const detalhes = body.detail
+        .map((item) => {
+          if (item && typeof item === "object" && "msg" in item) {
+            return String((item as { msg: unknown }).msg);
+          }
+          return "";
+        })
+        .filter(Boolean);
+      if (detalhes.length) return `${fallback}: ${detalhes.join("; ")}`;
+    }
+    return `${fallback} (HTTP ${error.status})`;
+  }
+  if (error instanceof Error && error.message) return `${fallback}: ${error.message}`;
+  return fallback;
 }
 
 export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
@@ -87,9 +105,7 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
   const [edit, setEdit] = useState<EditState>({ numero: "", data: "", valorStr: "", irrfStr: "" });
 
   const [confirmar, setConfirmar] = useState<null | "notas" | "lote">(null);
-  const [confirmarDuplicidade, setConfirmarDuplicidade] = useState<
-    null | { tipo: "adicionar" } | { tipo: "editar"; notaId: string }
-  >(null);
+  const [confirmarDuplicidade, setConfirmarDuplicidade] = useState<AcaoDuplicidade | null>(null);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["lotes"] });
@@ -108,7 +124,7 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
       setIrrfStr("");
       toast.success("Nota fiscal adicionada");
     },
-    onError: () => toast.error("Não foi possível adicionar a nota"),
+    onError: (error) => toast.error(mensagemErroApi(error, "Não foi possível adicionar a nota")),
   });
 
   const toggleHerdarData = (checked: boolean) => {
@@ -134,7 +150,7 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
       setEditingId(null);
       toast.success("Nota atualizada");
     },
-    onError: () => toast.error("Não foi possível atualizar a nota"),
+    onError: (error) => toast.error(mensagemErroApi(error, "Não foi possível atualizar a nota")),
   });
 
   const updateLote = useMutation({
@@ -178,9 +194,12 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
   });
 
   const numeroDuplicado = (numeroInformado: string, notaAtualId?: string) => {
-    const normalizado = numeroInformado.trim().toLocaleLowerCase("pt-BR");
+    const normalizar = (valor: string) =>
+      valor.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR");
+    const numeroNormalizado = normalizar(numeroInformado);
+    if (!numeroNormalizado) return undefined;
     return notasProjeto.find(
-      (nota) => nota.id !== notaAtualId && nota.numero.trim().toLocaleLowerCase("pt-BR") === normalizado,
+      (nota) => nota.id !== notaAtualId && normalizar(nota.numero) === numeroNormalizado,
     );
   };
 
@@ -206,7 +225,11 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
 
     const duplicada = numeroDuplicado(numero);
     if (duplicada && !permitirDuplicada) {
-      setConfirmarDuplicidade({ tipo: "adicionar" });
+      setConfirmarDuplicidade({
+        tipo: "adicionar",
+        numero: numero.trim(),
+        numeroExistente: duplicada.numero,
+      });
       return;
     }
 
@@ -252,7 +275,12 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
 
     const duplicada = numeroDuplicado(edit.numero, notaId);
     if (duplicada && !permitirDuplicada) {
-      setConfirmarDuplicidade({ tipo: "editar", notaId });
+      setConfirmarDuplicidade({
+        tipo: "editar",
+        notaId,
+        numero: edit.numero.trim(),
+        numeroExistente: duplicada.numero,
+      });
       return;
     }
 
@@ -377,6 +405,33 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
         testId="confirm-apagar-notas"
       />
       <ConfirmDialog
+        open={confirmarDuplicidade !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmarDuplicidade(null);
+        }}
+        title="Nota fiscal possivelmente duplicada"
+        description={
+          confirmarDuplicidade ? (
+            <>
+              O número <strong className="font-mono">{confirmarDuplicidade.numero}</strong> já
+              consta no projeto como <strong className="font-mono">{confirmarDuplicidade.numeroExistente}</strong>.
+              <br />
+              <br />
+              Deseja continuar mesmo assim? A nota será cadastrada normalmente se você confirmar.
+            </>
+          ) : null
+        }
+        confirmLabel={confirmarDuplicidade?.tipo === "editar" ? "Salvar mesmo assim" : "Adicionar mesmo assim"}
+        onConfirm={() => {
+          const acao = confirmarDuplicidade;
+          setConfirmarDuplicidade(null);
+          if (acao?.tipo === "adicionar") submitNota(true);
+          if (acao?.tipo === "editar") submitEdit(acao.notaId, true);
+        }}
+        pending={addNota.isPending || updateNota.isPending}
+        testId="confirm-nota-duplicada"
+      />
+      <ConfirmDialog
         open={confirmar === "lote"}
         onOpenChange={(open) => !open && setConfirmar(null)}
         title={`Apagar o lote "${lote.titulo}"?`}
@@ -386,52 +441,6 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
         pending={deleteLote.isPending}
         testId="confirm-apagar-lote"
       />
-      <Dialog
-        open={confirmarDuplicidade !== null}
-        onOpenChange={(open) => !open && setConfirmarDuplicidade(null)}
-      >
-        <DialogContent data-testid="confirm-nota-duplicada" className="sm:max-w-md">
-          <DialogHeader>
-            <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-[#FEF3C7] text-[#B45309]">
-              <AlertTriangle className="size-5" />
-            </div>
-            <DialogTitle>Nota fiscal possivelmente duplicada</DialogTitle>
-            <DialogDescription>
-              O número <strong className="font-mono text-[#0F172A]">
-                {confirmarDuplicidade?.tipo === "adicionar"
-                  ? numero.trim()
-                  : confirmarDuplicidade?.tipo === "editar"
-                    ? edit.numero.trim()
-                    : ""}
-              </strong> já está cadastrado neste projeto.
-              <br />
-              <br />
-              Confira os dados antes de continuar. Você pode cancelar ou prosseguir mesmo assim.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => setConfirmarDuplicidade(null)}
-              data-testid="cancelar-nota-duplicada"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={() => {
-                const acao = confirmarDuplicidade;
-                setConfirmarDuplicidade(null);
-                if (acao?.tipo === "adicionar") submitNota(true);
-                if (acao?.tipo === "editar") submitEdit(acao.notaId, true);
-              }}
-              disabled={addNota.isPending || updateNota.isPending}
-              data-testid="prosseguir-nota-duplicada"
-            >
-              Prosseguir mesmo assim
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Prévia dos totais do lote — visible without scrolling to the bottom */}
       <div
