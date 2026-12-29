@@ -503,6 +503,9 @@ export default function LoteCard({ lote, onEdit }: Props) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
+              <TableHead className="w-14 bg-[#0F172A] text-center text-[#F8FAFC]">
+                Seq.
+              </TableHead>
               <TableHead className="w-[14%] bg-[#0F172A] text-center text-[#F8FAFC]">
                 Nº Nota
               </TableHead>
@@ -523,7 +526,7 @@ export default function LoteCard({ lote, onEdit }: Props) {
             {lote.notas.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="py-8 text-center text-sm text-[#94A3B8]"
                   data-testid={`lote-empty-${lote.id}`}
                 >
@@ -531,13 +534,16 @@ export default function LoteCard({ lote, onEdit }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              lote.notas.map((nota) =>
+              lote.notas.map((nota, index) =>
                 editingId === nota.id ? (
                   <tr
                     key={nota.id}
                     className="border-b border-[#E2E8F0] bg-[#ECFDF5]"
                     data-testid={`nota-edit-row-${nota.id}`}
                   >
+                    <TableCell className="py-2 text-center font-mono text-sm text-[#64748B]">
+                      {index + 1}
+                    </TableCell>
                     <TableCell className="py-2 text-center">
                       <Input
                         value={edit.numero}
@@ -624,6 +630,9 @@ export default function LoteCard({ lote, onEdit }: Props) {
                     className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC]"
                     data-testid={`nota-row-${nota.id}`}
                   >
+                    <TableCell className="py-2 text-center font-mono text-sm text-[#64748B]">
+                      {index + 1}
+                    </TableCell>
                     <TableCell
                       className="py-2 text-center font-mono text-sm"
                       data-testid={`nota-numero-${nota.id}`}
