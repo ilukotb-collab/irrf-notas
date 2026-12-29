@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Printer, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -6,8 +7,9 @@ import { fmtBRL, fmtDataBR, fmtPct, totaisDe, type LoteComNotas } from "@/lib/fi
 import { useProjetoAtual } from "@/lib/projetoAtual";
 import { buttonVariants } from "@/components/ui/button";
 import TotaisNotas from "@/components/TotaisNotas";
+import { Checkbox } from "@/components/ui/checkbox";
 
-// Print-optimized report of the open project: letterhead, every lote on the same document.
+// Print-optimized report of the open project with selectable lotes.
 export default function Imprimir() {
   const { atual, isPending: projetosPending } = useProjetoAtual();
   const projetoId = atual?.id ?? null;
@@ -18,9 +20,18 @@ export default function Imprimir() {
   });
 
   const lista = lotes ?? [];
+  const [lotesSelecionados, setLotesSelecionados] = useState<Set<string>>(() => new Set());
+
+  // Ao carregar/trocar o projeto, todos os lotes começam selecionados.
+  useEffect(() => {
+    setLotesSelecionados(new Set((lotes ?? []).map((lote) => lote.id)));
+  }, [lotes]);
+
+  const listaSelecionada = lista.filter((lote) => lotesSelecionados.has(lote.id));
+  const todosSelecionados = lista.length > 0 && listaSelecionada.length === lista.length;
   const isPending = projetosPending || (projetoId !== null && lotesPending);
   const emitidoEm = new Date().toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" });
-  const qtdNotas = lista.reduce((acc, l) => acc + l.notas.length, 0);
+  const qtdNotas = listaSelecionada.reduce((acc, l) => acc + l.notas.length, 0);
 
   return (
     <div className="min-h-svh bg-[#E9EDF1] text-black print:bg-white">
@@ -37,6 +48,7 @@ export default function Imprimir() {
           <p className="text-xs text-[#475569]">Prévia de impressão · A4</p>
           <button
             onClick={() => window.print()}
+            disabled={isPending || listaSelecionada.length === 0}
             className={buttonVariants({ variant: "default", size: "sm" })}
             data-testid="print-now-button"
           >
@@ -44,6 +56,72 @@ export default function Imprimir() {
           </button>
         </div>
       </div>
+
+      {/* Lote selection (screen only) */}
+      {!isPending && lista.length > 0 && (
+        <section
+          className="no-print mx-auto mt-6 w-full max-w-[210mm] rounded-xl border border-[#CBD5E1] bg-white p-4 shadow-sm"
+          aria-label="Selecionar lotes para impressão"
+          data-testid="print-lote-selection"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#0F172A]">Lotes para imprimir</h2>
+              <p className="mt-0.5 text-xs text-[#64748B]" aria-live="polite">
+                {listaSelecionada.length} de {lista.length}{" "}
+                {lista.length === 1 ? "lote selecionado" : "lotes selecionados"}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setLotesSelecionados(new Set(lista.map((lote) => lote.id)))}
+                disabled={todosSelecionados}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+                data-testid="select-all-print-lotes"
+              >
+                Selecionar todos
+              </button>
+              <button
+                type="button"
+                onClick={() => setLotesSelecionados(new Set())}
+                disabled={listaSelecionada.length === 0}
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+                data-testid="deselect-all-print-lotes"
+              >
+                Desmarcar todos
+              </button>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2 border-t border-[#E2E8F0] pt-3 sm:grid-cols-2">
+            {lista.map((lote) => (
+              <label
+                key={lote.id}
+                className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-[#334155] hover:bg-[#F8FAFC]"
+              >
+                <Checkbox
+                  checked={lotesSelecionados.has(lote.id)}
+                  onCheckedChange={(checked) => {
+                    setLotesSelecionados((atual) => {
+                      const proximo = new Set(atual);
+                      if (checked === true) proximo.add(lote.id);
+                      else proximo.delete(lote.id);
+                      return proximo;
+                    });
+                  }}
+                  data-testid={`checkbox-print-lote-${lote.id}`}
+                />
+                <span className="min-w-0 flex-1 truncate" title={lote.titulo}>
+                  {lote.titulo}
+                </span>
+                <span className="shrink-0 text-xs text-[#64748B]">
+                  {lote.notas.length} {lote.notas.length === 1 ? "nota" : "notas"}
+                </span>
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* A4 sheet */}
       <article
@@ -71,7 +149,7 @@ export default function Imprimir() {
             <p>Emitido em</p>
             <p className="font-semibold text-[#0F172A]">{emitidoEm}</p>
             <p className="mt-1">
-              {lista.length} {lista.length === 1 ? "lote" : "lotes"} · {qtdNotas}{" "}
+              {listaSelecionada.length} {listaSelecionada.length === 1 ? "lote" : "lotes"} · {qtdNotas}{" "}
               {qtdNotas === 1 ? "nota" : "notas"}
             </p>
           </div>
@@ -91,7 +169,14 @@ export default function Imprimir() {
             </p>
           )}
 
-          {lista.map((lote) => {
+          {!isPending && lista.length > 0 && listaSelecionada.length === 0 && (
+            <p className="py-12 text-center text-sm text-[#475569]" data-testid="print-none-selected">
+              Nenhum lote selecionado. Marque ao menos um lote na área de seleção para incluí-lo na
+              impressão.
+            </p>
+          )}
+
+          {listaSelecionada.map((lote) => {
             const t = totaisDe(lote.notas);
             return (
               <section key={lote.id} className="print-block" data-testid={`print-lote-${lote.id}`}>
