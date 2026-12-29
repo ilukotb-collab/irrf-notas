@@ -108,6 +108,7 @@ export default function Imprimir() {
                 <table className="w-full border-collapse text-[12px]">
                   <thead>
                     <tr className="bg-[#0F172A] text-white">
+                      <th className="px-2 py-2 text-center font-semibold">Seq.</th>
                       <th className="px-3 py-2 text-center font-semibold">Nº Nota</th>
                       <th className="px-3 py-2 text-center font-semibold">Data</th>
                       <th className="px-3 py-2 text-right font-semibold">Valor Bruto</th>
@@ -121,6 +122,7 @@ export default function Imprimir() {
                         key={nota.id}
                         className={`border-b border-[#E2E8F0] ${i % 2 ? "bg-[#F8FAFC]" : "bg-white"}`}
                       >
+                        <td className="px-2 py-1.5 text-center font-mono text-[#64748B]">{i + 1}</td>
                         <td className="px-3 py-1.5 text-center font-mono">{nota.numero}</td>
                         <td className="px-3 py-1.5 text-center font-mono">{fmtDataBR(nota.data)}</td>
                         <td className="px-3 py-1.5 text-right font-mono tabular-nums">
@@ -136,7 +138,7 @@ export default function Imprimir() {
                     ))}
                     {lote.notas.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-4 text-center text-[#475569]">
+                        <td colSpan={6} className="py-4 text-center text-[#475569]">
                           Sem notas neste lote.
                         </td>
                       </tr>
