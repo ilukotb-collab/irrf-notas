@@ -10,6 +10,7 @@ import {
   Plus,
   Trash2,
   X,
+  AlertTriangle,
 } from "lucide-react";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api";
 import {
@@ -28,6 +29,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import TotaisNotas from "@/components/TotaisNotas";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,6 +87,9 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
   const [edit, setEdit] = useState<EditState>({ numero: "", data: "", valorStr: "", irrfStr: "" });
 
   const [confirmar, setConfirmar] = useState<null | "notas" | "lote">(null);
+  const [confirmarDuplicidade, setConfirmarDuplicidade] = useState<
+    null | { tipo: "adicionar" } | { tipo: "editar"; notaId: string }
+  >(null);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["lotes"] });
@@ -172,14 +184,7 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
     );
   };
 
-  const submitNota = () => {
-    const duplicada = numeroDuplicado(numero);
-    if (duplicada) {
-      toast.warning(`Atenção: a nota nº ${numero.trim()} já está cadastrada em outro registro.`, {
-        description: "Confira o número antes de adicionar para evitar notas duplicadas.",
-      });
-      return;
-    }
+  const submitNota = (permitirDuplicada = false) => {
     const valor = parseBRL(valorStr);
     if (!numero.trim()) {
       toast.error("Informe o número da nota");
@@ -198,6 +203,13 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
       toast.error("Informe a data da nota");
       return;
     }
+
+    const duplicada = numeroDuplicado(numero);
+    if (duplicada && !permitirDuplicada) {
+      setConfirmarDuplicidade({ tipo: "adicionar" });
+      return;
+    }
+
     addNota.mutate({
       numero: numero.trim(),
       data,
@@ -218,14 +230,7 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
     });
   };
 
-  const submitEdit = (notaId: string) => {
-    const duplicada = numeroDuplicado(edit.numero, notaId);
-    if (duplicada) {
-      toast.warning(`Atenção: a nota nº ${edit.numero.trim()} já está cadastrada em outro registro.`, {
-        description: "Confira o número antes de salvar para evitar notas duplicadas.",
-      });
-      return;
-    }
+  const submitEdit = (notaId: string, permitirDuplicada = false) => {
     const valor = parseBRL(edit.valorStr);
     if (!edit.numero.trim()) {
       toast.error("Informe o número da nota");
@@ -244,6 +249,13 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
       toast.error("Informe a data da nota");
       return;
     }
+
+    const duplicada = numeroDuplicado(edit.numero, notaId);
+    if (duplicada && !permitirDuplicada) {
+      setConfirmarDuplicidade({ tipo: "editar", notaId });
+      return;
+    }
+
     updateNota.mutate({
       notaId,
       body: {
@@ -374,6 +386,52 @@ export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
         pending={deleteLote.isPending}
         testId="confirm-apagar-lote"
       />
+      <Dialog
+        open={confirmarDuplicidade !== null}
+        onOpenChange={(open) => !open && setConfirmarDuplicidade(null)}
+      >
+        <DialogContent data-testid="confirm-nota-duplicada" className="sm:max-w-md">
+          <DialogHeader>
+            <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-[#FEF3C7] text-[#B45309]">
+              <AlertTriangle className="size-5" />
+            </div>
+            <DialogTitle>Nota fiscal possivelmente duplicada</DialogTitle>
+            <DialogDescription>
+              O número <strong className="font-mono text-[#0F172A]">
+                {confirmarDuplicidade?.tipo === "adicionar"
+                  ? numero.trim()
+                  : confirmarDuplicidade?.tipo === "editar"
+                    ? edit.numero.trim()
+                    : ""}
+              </strong> já está cadastrado neste projeto.
+              <br />
+              <br />
+              Confira os dados antes de continuar. Você pode cancelar ou prosseguir mesmo assim.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              onClick={() => setConfirmarDuplicidade(null)}
+              data-testid="cancelar-nota-duplicada"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => {
+                const acao = confirmarDuplicidade;
+                setConfirmarDuplicidade(null);
+                if (acao?.tipo === "adicionar") submitNota(true);
+                if (acao?.tipo === "editar") submitEdit(acao.notaId, true);
+              }}
+              disabled={addNota.isPending || updateNota.isPending}
+              data-testid="prosseguir-nota-duplicada"
+            >
+              Prosseguir mesmo assim
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Prévia dos totais do lote — visible without scrolling to the bottom */}
       <div
