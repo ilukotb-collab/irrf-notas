@@ -20,6 +20,7 @@ import {
   proximoNumero,
   totaisDe,
   type LoteComNotas,
+  type NotaOut,
 } from "@/lib/fiscal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ import {
 interface Props {
   lote: LoteComNotas;
   onEdit: (lote: LoteComNotas) => void;
+  notasProjeto: NotaOut[];
 }
 
 interface EditState {
@@ -62,7 +64,7 @@ interface NovaNota {
   irrf_manual: number | null;
 }
 
-export default function LoteCard({ lote, onEdit }: Props) {
+export default function LoteCard({ lote, onEdit, notasProjeto }: Props) {
   const queryClient = useQueryClient();
   const [numero, setNumero] = useState("");
   const [data, setData] = useState(lote.data);
@@ -163,7 +165,21 @@ export default function LoteCard({ lote, onEdit }: Props) {
     onError: () => toast.error("Não foi possível apagar as notas"),
   });
 
+  const numeroDuplicado = (numeroInformado: string, notaAtualId?: string) => {
+    const normalizado = numeroInformado.trim().toLocaleLowerCase("pt-BR");
+    return notasProjeto.find(
+      (nota) => nota.id !== notaAtualId && nota.numero.trim().toLocaleLowerCase("pt-BR") === normalizado,
+    );
+  };
+
   const submitNota = () => {
+    const duplicada = numeroDuplicado(numero);
+    if (duplicada) {
+      toast.warning(`Atenção: a nota nº ${numero.trim()} já está cadastrada em outro registro.`, {
+        description: "Confira o número antes de adicionar para evitar notas duplicadas.",
+      });
+      return;
+    }
     const valor = parseBRL(valorStr);
     if (!numero.trim()) {
       toast.error("Informe o número da nota");
@@ -203,6 +219,13 @@ export default function LoteCard({ lote, onEdit }: Props) {
   };
 
   const submitEdit = (notaId: string) => {
+    const duplicada = numeroDuplicado(edit.numero, notaId);
+    if (duplicada) {
+      toast.warning(`Atenção: a nota nº ${edit.numero.trim()} já está cadastrada em outro registro.`, {
+        description: "Confira o número antes de salvar para evitar notas duplicadas.",
+      });
+      return;
+    }
     const valor = parseBRL(edit.valorStr);
     if (!edit.numero.trim()) {
       toast.error("Informe o número da nota");

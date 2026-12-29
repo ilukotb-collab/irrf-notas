@@ -68,6 +68,7 @@ export default function Home() {
   const carregando = projetosPending || (projetoId !== null && lotesPending);
   const vazio = projetoId !== null && !lotesPending && !lotesError && lista.length === 0;
   const qtdNotas = lista.reduce((acc, l) => acc + l.notas.length, 0);
+  const notasProjeto = lista.flatMap((lote) => lote.notas);
 
   const openNovoLote = () => {
     setEditing(null);
@@ -239,7 +240,7 @@ export default function Home() {
 
         <div className="flex flex-col gap-8">
           {lista.map((lote) => (
-            <LoteCard key={lote.id} lote={lote} onEdit={openEditarLote} />
+            <LoteCard key={lote.id} lote={lote} onEdit={openEditarLote} notasProjeto={notasProjeto} />
           ))}
         </div>
 
