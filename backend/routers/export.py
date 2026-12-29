@@ -80,10 +80,10 @@ async def export_excel(projeto_id: str = Query(...)) -> StreamingResponse:
     white_bold = Font(color="FFFFFF", bold=True)
 
     # Letterhead
-    ws.merge_cells("A1:E1")
+    ws.merge_cells("A1:F1")
     c = ws.cell(row=1, column=1, value="Relatório de Notas Fiscais — IRRF")
     c.font = Font(bold=True, size=16, color=INK)
-    ws.merge_cells("A2:E2")
+    ws.merge_cells("A2:F2")
     c = ws.cell(
         row=2,
         column=1,
@@ -95,14 +95,14 @@ async def export_excel(projeto_id: str = Query(...)) -> StreamingResponse:
     for lote in lotes:
         bruto, irrf, liquido = _totais(lote)
 
-        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=6)
         info_irrf = "sem retenção de IRRF" if lote.sem_irrf else f"alíquota IRRF {_pct(lote.aliquota)}"
         c = ws.cell(row=row, column=1, value=f"{lote.titulo}   ·   {info_irrf}")
         c.font = Font(bold=True, size=12, color=EMERALD)
         c.border = Border(bottom=Side(style="medium", color=EMERALD))
         row += 1
 
-        for col, header in enumerate(["Nº Nota", "Data", "Valor Bruto", "IRRF", "Valor Líquido"], 1):
+        for col, header in enumerate(["Seq.", "Nº Nota", "Data", "Valor Bruto", "IRRF", "Valor Líquido"], 1):
             c = ws.cell(row=row, column=col, value=header)
             c.font = white_bold
             c.fill = dark
@@ -112,6 +112,7 @@ async def export_excel(projeto_id: str = Query(...)) -> StreamingResponse:
 
         for i, nota in enumerate(lote.notas):
             values = [
+                i + 1,
                 nota.numero,
                 datetime.strptime(nota.data, "%Y-%m-%d").date(),
                 round(nota.valor_bruto, 2),
@@ -123,17 +124,17 @@ async def export_excel(projeto_id: str = Query(...)) -> StreamingResponse:
                 c.border = border
                 if i % 2:
                     c.fill = zebra
-                if col <= 2:
+                if col <= 3:
                     c.alignment = center
-                if col == 2:
+                if col == 3:
                     c.number_format = "DD/MM/YYYY"
-                if col >= 3:
+                if col >= 4:
                     c.number_format = MONEY_FMT
             row += 1
 
         # "Valores Totais das Notas" block
         row += 1
-        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=6)
         qtd = len(lote.notas)
         c = ws.cell(
             row=row, column=1, value=f"VALORES TOTAIS DAS NOTAS   ·   {qtd} {'nota' if qtd == 1 else 'notas'}"
@@ -142,22 +143,22 @@ async def export_excel(projeto_id: str = Query(...)) -> StreamingResponse:
         c.fill = dark
         c.alignment = center
         row += 1
-        for col, label in zip(range(3, 6), ["Valor Bruto Total", "Valor do IRRF Total", "Valor Líquido Total"]):
+        for col, label in zip(range(4, 7), ["Valor Bruto Total", "Valor do IRRF Total", "Valor Líquido Total"]):
             c = ws.cell(row=row, column=col, value=label)
             c.font = Font(bold=True, size=9, color="334155")
             c.fill = totals_fill
             c.alignment = center
             c.border = border
         row += 1
-        for col, value in zip(range(3, 6), [bruto, irrf, liquido]):
+        for col, value in zip(range(4, 7), [bruto, irrf, liquido]):
             c = ws.cell(row=row, column=col, value=value)
-            c.font = Font(bold=True, size=12, color=EMERALD if col == 4 else INK)
+            c.font = Font(bold=True, size=12, color=EMERALD if col == 5 else INK)
             c.number_format = MONEY_FMT
             c.alignment = center
             c.border = border
         row += 3
 
-    for col, width in zip(range(1, 6), [14, 14, 20, 20, 22]):
+    for col, width in zip(range(1, 7), [8, 14, 14, 20, 18, 22]):
         ws.column_dimensions[get_column_letter(col)].width = width
     ws.page_setup.orientation = "portrait"
     ws.page_setup.fitToWidth = 1
@@ -235,23 +236,23 @@ async def export_pdf(projeto_id: str = Query(...)) -> StreamingResponse:
 
     for lote in lotes:
         bruto, irrf, liquido = _totais(lote)
-        data: list[list] = [["Nº NOTA", "DATA", "VALOR BRUTO", "IRRF", "VALOR LÍQUIDO"]]
-        for n in lote.notas:
-            data.append([n.numero, _fmt_date(n.data), _brl(n.valor_bruto), _brl(n.irrf), _brl(n.valor_liquido)])
+        data: list[list] = [["SEQ.", "Nº NOTA", "DATA", "VALOR BRUTO", "IRRF", "VALOR LÍQUIDO"]]
+        for i, n in enumerate(lote.notas, start=1):
+            data.append([i, n.numero, _fmt_date(n.data), _brl(n.valor_bruto), _brl(n.irrf), _brl(n.valor_liquido)])
 
-        table = Table(data, colWidths=[30 * mm, 30 * mm, 40 * mm, 32 * mm, 38 * mm], repeatRows=1)
+        table = Table(data, colWidths=[14 * mm, 25 * mm, 25 * mm, 38 * mm, 32 * mm, 36 * mm], repeatRows=1)
         style = [
             ("BACKGROUND", (0, 0), (-1, 0), ink),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
             ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-            ("ALIGN", (0, 0), (1, -1), "CENTER"),
-            ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
+            ("ALIGN", (0, 0), (2, -1), "CENTER"),
+            ("ALIGN", (3, 0), (-1, -1), "RIGHT"),
             ("LINEBELOW", (0, 1), (-1, -1), 0.4, line),
             ("TOPPADDING", (0, 0), (-1, -1), 4),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-            ("RIGHTPADDING", (2, 0), (-1, -1), 8),
+            ("RIGHTPADDING", (3, 0), (-1, -1), 8),
         ]
         for i in range(2, len(data), 2):
             style.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor(f"#{ZEBRA}")))
